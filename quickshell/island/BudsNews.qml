@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import "../services"
 import ".."
 
@@ -8,26 +9,26 @@ IslandView {
     implicitWidth: Math.max(180, row.implicitWidth + 32)
     implicitHeight: 22
 
-    Row {
+    RowLayout {
         id: row
         anchors.centerIn: parent
         spacing: 8
         Text {
-            anchors.verticalCenter: parent.verticalCenter
+            Layout.alignment: Qt.AlignVCenter
             text: Buds.icon
             color: Theme.leaf
             font.family: Theme.icons
             font.pixelSize: 13
         }
         Text {
-            anchors.verticalCenter: parent.verticalCenter
+            Layout.alignment: Qt.AlignBaseline
             text: Buds.name
             color: Theme.ink
             font.family: Theme.sans
             font.pixelSize: 12
         }
         Text {
-            anchors.verticalCenter: parent.verticalCenter
+            Layout.alignment: Qt.AlignBaseline
             visible: Buds.hasBattery
             text: Buds.batteryText
             color: Buds.low ? Theme.terracotta : Theme.inkDim

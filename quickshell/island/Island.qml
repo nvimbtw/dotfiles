@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
 import "../services"
@@ -105,7 +106,7 @@ Item {
         spacing: 4
         height: 22
         x: shape.x - width - (shown ? 9 : 0)
-        y: 0
+        y: (shape.height - height) / 2
         opacity: shown ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity {
@@ -286,7 +287,7 @@ Item {
         width: 22
         height: 22
         radius: 11
-        y: 0
+        y: island.expanded ? 0 : (shape.height - height) / 2
         // Glued to the pill's right edge — the edge itself springs, so the
         // bubble rides it exactly instead of chasing it with a second spring
         // (which is what made it wander after the island expanded). Only the
@@ -419,12 +420,12 @@ Item {
             active: island.kind === "hdmi"
             implicitWidth: controls.width + 28
             implicitHeight: 26
-            Row {
+            RowLayout {
                 id: controls
                 anchors.centerIn: parent
                 spacing: 14
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                    Layout.alignment: Qt.AlignBaseline
                     text: Activity.phase === "confirm" ? "Keep layout? · " + Activity.secondsLeft + "s" : Activity.phase === "choice" ? "Display"
                         : Activity.phase === "applying" ? "Applying layout…" : Activity.label
                     color: Theme.ink
@@ -435,6 +436,7 @@ Item {
                     model: Activity.phase === "arrived" ? ["Choose layout"] : Activity.phase === "choice"
                         ? ["Extend", "Mirror", "External only", "Close"] : Activity.phase === "confirm" ? ["Keep", "Undo"] : []
                     TextButton {
+                        Layout.alignment: Qt.AlignBaseline
                         required property string modelData
                         text: modelData
                         onClicked: {

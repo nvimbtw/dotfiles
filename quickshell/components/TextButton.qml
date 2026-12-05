@@ -8,11 +8,13 @@ Item {
     property color tone: Theme.inkDim
     signal clicked
 
+    baselineOffset: label.y + label.baselineOffset
     implicitWidth: label.implicitWidth
     implicitHeight: label.implicitHeight + 4
 
     Text {
         id: label
+        anchors.centerIn: parent
         text: root.text
         color: area.containsMouse ? Theme.ink : root.tone
         font.family: Theme.mono

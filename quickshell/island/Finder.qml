@@ -323,7 +323,7 @@ IslandView {
             anchors {
                 left: mark.right
                 leftMargin: 14
-                verticalCenter: parent.verticalCenter
+                baseline: input.baseline
             }
             visible: root.prompt.length > 0
             text: root.prompt.replace(/[:›>]\s*$/, "").toUpperCase()
