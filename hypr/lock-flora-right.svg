@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="1280" viewBox="0 0 280 640">
+  <!-- Lockscreen flora, right margin — Kanagawa Dragon.
+       The asymmetric partner of the left plate: shorter, bushier,
+       its apex leaf reaching up-left in sand. Leaves at the page
+       edge bleed off it. -->
+
+  <!-- leaves -->
+  <polygon fill="#87a987" fill-opacity="0.85"
+           points="208,500 180,516 148,528 118,534 98,532 112,521 145,510 178,500"/>
+  <polygon fill="#87a987" fill-opacity="0.55"
+           points="180,410 208,410 238,402 262,392 280,382 258,378 230,386 204,398"/>
+  <polygon fill="#8ea4a2" fill-opacity="0.8"
+           points="167,320 140,322 108,316 82,306 62,296 78,294 110,300 140,308"/>
+  <polygon fill="#87a987" fill-opacity="0.7"
+           points="160,240 185,236 212,226 234,214 248,204 230,200 205,210 180,224"/>
+  <polygon fill="#c4b28a" fill-opacity="0.8"
+           points="158,195 155,172 148,148 140,130 132,118 128,134 132,158 144,180"/>
+  <polygon fill="#87a987" fill-opacity="0.45"
+           points="122,600 96,608 66,614 42,617 30,614 44,606 72,600 98,594"/>
+
+  <!-- ink -->
+  <g fill="none" stroke="#c5c9c5" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="4"
+          d="M 250 640
+             C 228 578, 208 532, 194 480
+             C 180 428, 172 380, 167 330
+             C 163 292, 160 258, 158 225
+             C 157 210, 157 200, 158 195"/>
+    <path stroke-width="3.4"
+          d="M 190 640 C 172 618, 150 606, 122 600"/>
+    <g stroke-width="3">
+      <path d="M 212 494 C 210 497, 209 499, 208 500"/>
+      <path d="M 177 406 C 178 408, 179 409, 180 410"/>
+      <path d="M 170 318 C 169 319, 168 320, 167 320"/>
+      <path d="M 162 236 C 161 238, 160 239, 160 240"/>
+    </g>
+  </g>
+
+  <!-- veins -->
+  <g fill="none" stroke="#181616" stroke-opacity="0.35" stroke-width="2.4" stroke-linecap="round">
+    <path d="M 202 502 C 175 510, 145 518, 104 528"/>
+    <path d="M 186 408 C 212 402, 240 392, 272 384"/>
+    <path d="M 161 318 C 135 314, 105 306, 68 298"/>
+    <path d="M 165 237 C 190 228, 215 216, 242 206"/>
+    <path d="M 155 188 C 150 168, 144 148, 136 126"/>
+    <path d="M 116 601 C 92 604, 64 608, 36 613"/>
+  </g>
+
+  <!-- dot terminals -->
+  <g fill="#c5c9c5">
+    <circle cx="208" cy="500" r="4"/>
+    <circle cx="180" cy="410" r="4"/>
+    <circle cx="167" cy="320" r="4"/>
+    <circle cx="160" cy="240" r="4"/>
+    <circle cx="158" cy="195" r="4.4"/>
+    <circle cx="122" cy="600" r="4"/>
+  </g>
+</svg>

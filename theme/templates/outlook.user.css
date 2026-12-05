@@ -1,0 +1,191 @@
+/* ==UserStyle==
+@name           Marble — Outlook
+@namespace      marble.outlook
+@version        1.0.0
+@description    Quiet editorial surfaces and a subtle dot texture for Outlook, following Marble's desktop mode.
+@author         Marble
+@license        MIT
+@preprocessor   default
+==/UserStyle== */
+
+@-moz-document domain("outlook.cloud.microsoft"), domain("outlook.office.com"), domain("outlook.office365.com"), domain("outlook.live.com") {
+    /* @marble:palettes */
+
+    :root, .fui-FluentProvider {
+        /* @marble:tokens */
+
+        --fontFamilyBase: "Inter", "Segoe UI", system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif !important;
+        --fontFamilyNumeric: var(--fontFamilyBase) !important;
+        --fontFamilyMonospace: "MonaspiceNe Nerd Font", ui-monospace, monospace !important;
+        --m-dot-ink: color-mix(in srgb, var(--m-fg) 9%, transparent);
+        --m-editorial-pattern: radial-gradient(circle, var(--m-dot-ink) 0.65px, transparent 0.8px);
+        color-scheme: var(--m-scheme) !important;
+        accent-color: var(--m-primary);
+        scrollbar-color: var(--m-edge-strong) var(--m-surface);
+    }
+
+    body {
+        background-color: var(--m-surface-dim) !important;
+        color: var(--m-fg) !important;
+        font-family: var(--fontFamilyBase) !important;
+    }
+
+    /* Tiny dots add a quiet texture and recolor with the desktop mode.
+       The URL selector reaches Outlook's inline wallpaper without touching
+       images inside messages. The app backdrop also covers image-free themes. */
+    #app,
+    #app > div > [style*="/assets/mail/themes/"],
+    #app > .UsK89 > .xzulX {
+        background-color: var(--m-surface-dim) !important;
+        background-image: var(--m-editorial-pattern) !important;
+        background-size: 12px 12px !important;
+        background-position: 0 0 !important;
+        background-repeat: repeat !important;
+    }
+    #app > div:has(> [style*="/assets/mail/themes/"]), #app > .UsK89 {
+        background-image: none !important;
+    }
+
+    #appContainer { color: var(--m-fg) !important; }
+    /* Let the existing flex layout account for the gutters, so the reading
+       pane and scroll areas still fit the window when a pane is resized. */
+    #mainApp > div:has(> [data-app-section="Ribbon"]) {
+        gap: 16px;
+        padding: 8px 12px 12px 0;
+        box-sizing: border-box;
+        min-width: 0;
+        min-height: 0;
+    }
+    div:has(> [data-app-section="NavigationPane"]) {
+        margin-right: 14px !important;
+    }
+    [data-app-section="Ribbon"] {
+        background-color: var(--m-surface-dim) !important;
+        border: 1px solid var(--m-edge-dim);
+        border-radius: 8px !important;
+        box-shadow: none !important;
+        margin-right: 0 !important;
+    }
+    [data-app-section="Ribbon"] [role="tabpanel"] {
+        background-color: var(--m-surface-raised) !important;
+        border-radius: 6px !important;
+        box-shadow: none !important;
+    }
+    /* Quiet command icons; primary actions keep their filled accent. */
+    [data-app-section="Ribbon"] button:not(:disabled):not([aria-disabled="true"]) [data-icon-name],
+    [data-app-section="Ribbon"] button:not(:disabled):not([aria-disabled="true"]) .fui-Icon-font,
+    [data-app-section="Ribbon"] button:not(:disabled):not([aria-disabled="true"]) svg {
+        color: var(--m-fg-dim) !important;
+    }
+    [data-app-section="Ribbon"] .fui-SplitButton:has([data-icon-name="ComposeRegular"]) button [data-icon-name],
+    [data-app-section="Ribbon"] .fui-SplitButton:has([data-icon-name="ComposeRegular"]) button .fui-Icon-font {
+        color: var(--m-surface) !important;
+    }
+    [data-app-section="Ribbon"] :is(button:disabled, button[aria-disabled="true"]) :is([data-icon-name], .fui-Icon-font, svg) {
+        color: var(--m-muted) !important;
+        opacity: 0.55;
+    }
+    [data-app-section="NavigationPane"] {
+        background-color: var(--m-surface-dim) !important;
+        border-right: 1px solid var(--m-edge-dim);
+    }
+    [data-app-section="MessageList"] {
+        background-color: var(--m-surface) !important;
+        border: 1px solid var(--m-edge-dim);
+        border-radius: 8px !important;
+        box-shadow: none !important;
+        box-sizing: border-box;
+        margin-right: 11px;
+        overflow: hidden !important;
+    }
+    [data-app-section="MessageList"] > [role="complementary"] {
+        margin: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+    [data-app-section="ConversationContainer"],
+    #ReadingPaneContainerId {
+        background-color: transparent !important;
+    }
+    [data-app-section="MailReadCompose"] { box-shadow: none !important; }
+    /* The reading view adds its own gutter on top of ours. Remove that inset
+       and paint borders inside the cards so the scroll area cannot clip them. */
+    #ReadingPaneContainerId div:has(> .fui-FluentProvider > #ConversationReadingPaneContainer) {
+        margin-left: 0 !important;
+    }
+    #ConversationReadingPaneContainer .WWy1F {
+        border: 1px solid var(--m-edge-dim) !important;
+        border-radius: 8px !important;
+        box-sizing: border-box;
+        box-shadow: none !important;
+    }
+    /* Outlook can place the subject card inside or above the scroll area. */
+    #ConversationReadingPaneContainer div:has(> .allowTextSelection [id$="_SUBJECT"]) {
+        margin: 0 0 12px !important;
+        overflow: hidden !important;
+    }
+
+    /* Subject and folder headings provide the editorial type hierarchy;
+       sender names, controls and message content keep a readable sans face. */
+    [id$="_SUBJECT"],
+    [data-app-section="NavigationPane"] [role="heading"] {
+        font-family: "Fraunces", Georgia, serif !important;
+        font-weight: 500 !important;
+        color: var(--m-fg) !important;
+    }
+    [data-app-section="MessageList"] [role="option"][aria-selected="true"],
+    [data-app-section="NavigationPane"] [role="treeitem"][aria-selected="true"] {
+        background-color: var(--m-slate) !important;
+        border-color: var(--m-primary) !important;
+    }
+    [data-app-section="MessageList"] [role="option"]:hover,
+    [data-app-section="NavigationPane"] [role="treeitem"]:hover {
+        background-color: var(--m-surface-shade) !important;
+    }
+
+    #topSearchInput { color: var(--m-fg) !important; font-family: var(--fontFamilyBase) !important; }
+    [id^="UniqueMessageBody"], [contenteditable="true"] {
+        font-family: var(--fontFamilyBase);
+        color: var(--m-fg);
+    }
+    pre, code, kbd, samp { font-family: var(--fontFamilyMonospace) !important; }
+    ::selection { background-color: var(--m-slate) !important; color: var(--m-fg) !important; }
+    :focus-visible { outline-color: var(--m-primary) !important; }
+    textarea, [contenteditable="true"] { caret-color: var(--m-primary); }
+    input::placeholder, textarea::placeholder { color: var(--m-muted) !important; opacity: 1; }
+
+    /* Chrome's standard scrollbar-color takes precedence over WebKit thumb
+       styling. Use the latter here so the width can actually stay at 6px. */
+    :root, body, #app * {
+        scrollbar-color: auto !important;
+        scrollbar-width: auto !important;
+    }
+    body::-webkit-scrollbar, #app *::-webkit-scrollbar {
+        width: 6px !important;
+        height: 6px !important;
+        background: transparent !important;
+    }
+    body::-webkit-scrollbar-track, #app *::-webkit-scrollbar-track {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+    }
+    body::-webkit-scrollbar-thumb, #app *::-webkit-scrollbar-thumb {
+        background-color: color-mix(in srgb, var(--m-fg) 22%, var(--m-surface)) !important;
+        border: 1px solid var(--m-surface) !important;
+        border-radius: 8px !important;
+        background-clip: padding-box !important;
+        box-shadow: none !important;
+        min-height: 24px;
+    }
+    body::-webkit-scrollbar-thumb:hover, #app *::-webkit-scrollbar-thumb:hover {
+        background-color: color-mix(in srgb, var(--m-fg) 38%, var(--m-surface)) !important;
+    }
+    body::-webkit-scrollbar-button, #app *::-webkit-scrollbar-button,
+    body::-webkit-scrollbar-corner, #app *::-webkit-scrollbar-corner {
+        display: none !important;
+        background: transparent !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+}

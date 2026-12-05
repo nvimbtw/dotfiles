@@ -1,3 +1,4 @@
+onboarding = false
 # herdr configuration — Kanagawa Dragon rice + tmux parity
 # Migrated from ~/.tmux.conf. Apply changes live with: herdr server reload-config
 # Defaults reference: herdr --default-config

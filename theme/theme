@@ -1,0 +1,278 @@
+#!/usr/bin/env bash
+# Marble — push the palette out to every app. The rice is dark-only.
+#
+#   theme                 what is on
+#   theme apply           publish out/dark and wake each app up
+#   theme build           regenerate out/ from marble.json, then apply
+#   theme sync            re-vendor marble.json from the Marble repo, then build
+#
+# ./current points at ./out/dark and every consumer reads through that path.
+# (Light mode lives on in marble.json and the Neovim colourscheme; the
+# desktop no longer switches.)
+
+set -uo pipefail
+
+ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE="$ROOT/state"
+CURRENT="$ROOT/current"
+
+DARK_AFTER=20
+LIGHT_AFTER=7
+# shellcheck source=/dev/null
+[[ -r "$ROOT/auto.conf" ]] && . "$ROOT/auto.conf"
+
+WALLPAPER_LIGHT=""
+WALLPAPER_DARK=""
+WALLPAPER_TRANSITION=fade
+WALLPAPER_TRANSITION_DURATION=1
+# shellcheck source=/dev/null
+[[ -r "$ROOT/wallpaper.conf" ]] && . "$ROOT/wallpaper.conf"
+
+say() { printf '%s\n' "$*" >&2; }
+die() { say "theme: $*"; exit 1; }
+
+# Every wake-up below is best-effort: an app that is not running is not an
+# error, it will read the new mode when it starts. Failures are counted and
+# reported at the end rather than aborting the switch half-done.
+FAILED=()
+poke() { # poke <label> <cmd...>
+  local label="$1"; shift
+  if "$@" >/dev/null 2>&1; then printf '  %-10s ok\n' "$label" >&2
+  else printf '  %-10s skipped\n' "$label" >&2; FAILED+=("$label"); fi
+}
+
+# ── the preference ──────────────────────────────────────────────────────────
+
+read_pref() { printf 'dark'; }
+
+# `auto` is a clock, not a sun position: dark from DARK_AFTER until
+# LIGHT_AFTER the next morning. Both are local-time hours.
+resolve() { printf 'dark'; }
+
+# ── the switch ──────────────────────────────────────────────────────────────
+
+apply() {
+  local pref mode
+  pref="$(read_pref)"
+  mode="$(resolve "$pref")"
+  [[ -d "$ROOT/out/$mode" ]] || die "out/$mode is missing — run \`theme build\`"
+
+  # 1. publish. Everything downstream reads through this one link.
+  ln -sfn "$ROOT/out/$mode" "$CURRENT"
+
+  say "marble $mode${pref:+ (preference: $pref)}"
+
+  # 2. the desktop's own preference. GTK apps follow it, and so does Ghostty —
+  #    its `theme = light:…,dark:…` resolves against the xdg-desktop-portal
+  #    appearance, which xdg-desktop-portal-gtk reads straight off gsettings.
+  #    So this single line is what actually recolours the terminal.
+  local scheme gtk
+  if [[ $mode == dark ]]; then scheme=prefer-dark; gtk=Adwaita-dark
+  else scheme=prefer-light; gtk=Adwaita; fi
+  poke gtk gsettings set org.gnome.desktop.interface color-scheme "$scheme"
+  gsettings set org.gnome.desktop.interface gtk-theme "$gtk" >/dev/null 2>&1
+
+  # Chromium's GTK palette has its own dconf profile. GTK receives a theme-name
+  # notification and the browser repaints live, while the desktop keeps Adwaita.
+  if [[ -x "$ROOT/chromium/apply" ]]; then
+    poke chromium "$ROOT/chromium/apply"
+  fi
+
+  # Thunar has a private GTK profile too; theme and icon names change together.
+  if [[ -x "$ROOT/thunar/apply" ]]; then
+    poke thunar "$ROOT/thunar/apply"
+  fi
+
+  # 5. Hyprland window borders. The compositor is already running, so these go
+  #    in live; hypr/land/autostart.lua calls `theme apply` on start so a
+  #    Hyprland restart picks them up again.
+  if command -v hyprctl >/dev/null 2>&1 && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    local args=()
+    while IFS= read -r kv; do [[ -n $kv ]] && args+=("keyword" "${kv%%=*}" "${kv#*=}" ";"); done \
+      < "$CURRENT/hyprland-borders"
+    poke hyprland hyprctl --batch "$(printf '%s ' "${args[@]}")"
+  fi
+
+  # 6. Ghostty already followed the portal in step 2; SIGUSR2 is the belt to
+  #    that braces, and also picks up anything else the config changed.
+  if pgrep -x ghostty >/dev/null 2>&1; then poke ghostty pkill -USR2 -x ghostty; fi
+
+  # 7. Vesktop watches its themes directory and restyles on write, so writing
+  #    the file *is* the reload. (The copy under vesktop/themes is generated —
+  #    the template is theme/templates/vesktop.css.)
+  if [[ -r "$CURRENT/vesktop.css" ]]; then
+    mkdir -p "$CONFIG/vesktop/themes"
+    poke vesktop cp -f "$CURRENT/vesktop.css" "$CONFIG/vesktop/themes/marble.css"
+  fi
+
+  # 8. starship. Copied to the path starship already looks in rather than
+  #    pointed at with STARSHIP_CONFIG — an env var only reaches shells started
+  #    with it set, and every other shell would warn on every prompt. starship
+  #    re-reads its config per prompt, so writing the file is the whole reload.
+  if [[ -r "$CURRENT/starship.toml" ]]; then
+    poke starship cp -f "$CURRENT/starship.toml" "$CONFIG/starship.toml"
+  fi
+
+  # 9. tmux. Normally only the generated half is sourced: it sets the @m_*
+  #    options that ~/.tmux.conf's status formats interpolate, so that is the
+  #    whole switch and clients stay attached. But a server that predates an
+  #    edit to ~/.tmux.conf still holds the old status-left — options live in
+  #    the server, not the file. If the live status-left does not reference
+  #    @m_, this is such a server, so re-read the whole config once.
+  if command -v tmux >/dev/null 2>&1 && tmux has-session 2>/dev/null; then
+    if tmux show-options -gv status-left 2>/dev/null | grep -q '@m_'; then
+      poke tmux tmux source-file "$CURRENT/tmux.conf" \; refresh-client -S
+    else
+      poke tmux tmux source-file "$HOME/.tmux.conf" \; refresh-client -S
+    fi
+  fi
+
+  # 10. Claude Code, which runs a *-ansi theme: the colours are the terminal's
+  #    (Ghostty already switched in step 2), but the light/dark half of the
+  #    theme name carries its own assumptions about which slots read on the
+  #    ground — get it wrong and secondary text lands at 1.24:1. The setting
+  #    lives in two files with a precedence order between them; see
+  #    claude_theme. It takes effect on the next start, not in this session.
+  claude_theme "$mode"
+
+  # 11. Neovim. Every instance listens on $XDG_RUNTIME_DIR/nvim.<pid>.<n> by
+  #    default; --remote-expr evaluates without disturbing the current mode or
+  #    the unnamed register, which --remote-send would.
+  nvim_reload
+
+  # 12. Wallpaper. The two renders are named in wallpaper.conf, one per mode,
+  #    and pushed in with awww. The daemon holds the image itself, so this is
+  #    the only step whose state does not live under out/ — the files are far
+  #    too big to commit, and they are the one part of the rice that is a
+  #    photograph rather than a colour.
+  set_wallpaper "$mode"
+
+  # btop needs nothing: it reads its theme at launch. Quickshell watches
+  #    out/dark/colors.json itself.
+
+  ((${#FAILED[@]})) && say "not reloaded (probably not running): ${FAILED[*]}"
+  return 0
+}
+
+set_wallpaper() { # set_wallpaper <light|dark>
+  local img
+  if [[ $1 == dark ]]; then img="$WALLPAPER_DARK"; else img="$WALLPAPER_LIGHT"; fi
+  # Not configured is not a failure — the rest of the switch stands on its own.
+  [[ -n $img ]] || return 0
+  if [[ ! -r $img ]]; then
+    printf '  %-10s skipped (no %s)\n' wallpaper "$img" >&2; FAILED+=(wallpaper); return 0
+  fi
+  # awww queues the image against a running daemon; without one it just fails,
+  # which is the same "not running yet" case as every other poke here.
+  poke wallpaper awww img \
+    --transition-type "$WALLPAPER_TRANSITION" \
+    --transition-duration "$WALLPAPER_TRANSITION_DURATION" \
+    "$img"
+}
+
+claude_theme() { # claude_theme <light|dark>
+  # Claude Code reads `theme` from TWO files, and ~/.claude/settings.json wins
+  # over ~/.claude.json. Writing only the latter is why this step reported `ok`
+  # for months while Claude Code sat on the wrong half of the theme: with
+  # settings.json pinned to dark-ansi, a light session picked the slot that is
+  # a mid-grey on dark ground — ANSI `white`, #b6b3aa — and painted it on
+  # #f5f1e1 paper at 1.24:1. Invisible, and not a palette bug at all.
+  #
+  # So: every file that ALREADY declares a theme gets the new value. Not files
+  # that do not — an absent key means that file is not the one deciding, and
+  # adding one would quietly take the decision away from whichever file is.
+  local want="$1-ansi" file tmp touched=0 missing=0
+  if ! command -v jq >/dev/null 2>&1; then
+    printf '  %-10s skipped\n' claude >&2; return
+  fi
+  for file in "$HOME/.claude/settings.json" "$HOME/.claude.json"; do
+    [[ -r $file ]] || continue
+    # No theme key: this file is not making the decision. Leave it alone.
+    [[ -n "$(jq -r '.theme // empty' "$file" 2>/dev/null)" ]] || continue
+    ((missing++))
+    # Already right? Do not touch it — most switches are no-ops here.
+    [[ "$(jq -r '.theme // empty' "$file" 2>/dev/null)" == "$want" ]] && continue
+    # Written through a temp file so a partial write cannot land. Claude Code
+    # rewrites both of these itself, so the round-trip can lose a concurrent
+    # write — hence read-verify-move rather than an in-place edit.
+    tmp="$(mktemp "${file}.marble.XXXXXX")" || continue
+    if jq --arg t "$want" '.theme = $t' "$file" > "$tmp" 2>/dev/null && [[ -s $tmp ]] \
+       && jq -e . "$tmp" >/dev/null 2>&1; then
+      mv -f "$tmp" "$file"; ((touched++))
+    else
+      rm -f "$tmp"
+    fi
+  done
+  if ((missing == 0)); then
+    printf '  %-10s skipped\n' claude >&2
+  elif ((touched)); then
+    printf '  %-10s ok (%s, %d file(s))\n' claude "$want" "$touched" >&2
+  else
+    printf '  %-10s ok\n' claude >&2
+  fi
+}
+
+nvim_reload() {
+  local sock n=0
+  shopt -s nullglob
+  for sock in "${XDG_RUNTIME_DIR:-/run/user/$UID}"/nvim.*; do
+    [[ -S $sock ]] || continue
+    timeout 2 nvim --server "$sock" --remote-expr 'MarbleReload()' >/dev/null 2>&1 && ((n++))
+  done
+  shopt -u nullglob
+  printf '  %-10s %s\n' nvim "$([[ $n -gt 0 ]] && echo "ok ($n)" || echo skipped)" >&2
+}
+
+# ── commands ────────────────────────────────────────────────────────────────
+
+cmd_status() {
+  local pref mode
+  pref="$(read_pref)"; mode="$(resolve "$pref")"
+  printf 'preference  %s\n' "$pref"
+  printf 'mode        %s\n' "$mode"
+  if [[ $pref == auto ]]; then
+    printf 'auto        dark from %02d:00, light from %02d:00 (now %s)\n' \
+      "$DARK_AFTER" "$LIGHT_AFTER" "$(date +%H:%M)"
+  fi
+  printf 'current     %s\n' "$(readlink -f "$CURRENT" 2>/dev/null || echo '— not published, run `theme apply`')"
+}
+
+cmd_set() {
+  case "${1:-}" in
+    light|dark|auto) printf '%s\n' "$1" > "$STATE" ;;
+    *) die "set takes light, dark, or auto" ;;
+  esac
+  apply
+}
+
+cmd_toggle() {
+  # Toggling is an explicit act: it leaves auto rather than fighting it.
+  local mode; mode="$(resolve "$(read_pref)")"
+  [[ $mode == dark ]] && cmd_set light || cmd_set dark
+}
+
+cmd_build() {
+  command -v node >/dev/null 2>&1 || die "build needs node"
+  node "$ROOT/build.mjs" || die "build failed"
+  apply
+}
+
+cmd_sync() {
+  local repo="${MARBLE_REPO:-$HOME/Programming/Personal/marble-colorscheme}"
+  [[ -r "$repo/marble.json" ]] || die "no marble.json under $repo (set MARBLE_REPO)"
+  cp "$repo/marble.json" "$ROOT/marble.json"
+  say "vendored $repo/marble.json"
+  cmd_build
+}
+
+case "${1:-status}" in
+  status|"")       cmd_status ;;
+  dark)            apply ;;
+  set|light|auto|toggle) die "the rice is dark-only now (marble.json still has light, for nvim)" ;;
+  apply)           apply ;;
+  build)           cmd_build ;;
+  sync)            cmd_sync ;;
+  -h|--help|help)  sed -n '2,10p' "$0" | sed 's/^# \?//' ;;
+  *)               die "unknown command: $1 (try --help)" ;;
+esac

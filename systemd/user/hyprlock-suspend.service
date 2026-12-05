@@ -1,0 +1,8 @@
+[Unit]
+Description=Suspend if the screen is still locked
+PartOf=hypridle.service
+After=hypridle.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/hypr/scripts/suspend-if-locked

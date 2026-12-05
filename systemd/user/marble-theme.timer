@@ -1,0 +1,20 @@
+[Unit]
+Description=Marble — re-resolve the colour mode against the clock
+
+# `theme auto` flips on a whole hour (dark from 20:00, light from 07:00), so
+# an hourly tick is enough to catch every crossing. It is also idempotent:
+# applying the mode that is already on is a symlink write and a few reload
+# pokes, so a tick that changes nothing costs nothing visible.
+#
+# Persistent picks up a crossing the machine slept through, and OnStartupSec
+# covers a login on the wrong side of a threshold.
+
+[Timer]
+OnCalendar=hourly
+OnStartupSec=30s
+Persistent=true
+AccuracySec=1m
+Unit=marble-theme.service
+
+[Install]
+WantedBy=timers.target

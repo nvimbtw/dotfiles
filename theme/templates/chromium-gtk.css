@@ -1,0 +1,135 @@
+/* Chromium's GTK color queries use these nodes, even though its UI is drawn
+ * by Chromium. Adwaita supplies native dialog geometry; Marble supplies color.
+ * Generated separately for each mode by build.mjs. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/{{gtk_base}}");
+
+/* @marble:palette */
+
+@define-color theme_bg_color @surface;
+@define-color theme_fg_color @fg;
+@define-color theme_base_color @surface;
+@define-color theme_text_color @fg;
+@define-color theme_selected_bg_color @primary;
+@define-color theme_selected_fg_color @surface;
+@define-color insensitive_fg_color @muted;
+@define-color insensitive_bg_color @surface_shade;
+@define-color borders @edge_dim;
+@define-color placeholder_text_color @muted;
+@define-color warning_color @yellow;
+@define-color error_color @red;
+@define-color success_color @green;
+
+* {
+    color: @fg;
+    background-image: none;
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+.background {
+    background-color: @surface;
+    color: @fg;
+}
+
+headerbar, headerbar.titlebar, menubar {
+    background-color: @surface_dim;
+    color: @fg_dim;
+    border-color: @edge_dim;
+    box-shadow: none;
+}
+
+headerbar:backdrop, menubar:backdrop {
+    background-color: @surface_dim;
+    color: @muted;
+}
+
+headerbar label.title { color: @fg_dim; }
+headerbar:backdrop label.title { color: @muted; }
+
+label { color: @fg; }
+*:disabled, label:disabled { color: @muted; }
+
+button {
+    background-color: @surface_raised;
+    border-color: @edge_dim;
+    box-shadow: none;
+    color: @fg;
+}
+button:hover { background-color: @surface_shade; }
+button:active, button:checked { background-color: @surface_sunk; }
+button:disabled { background-color: @surface_shade; color: @muted; }
+button.flat, headerbar button { background-color: transparent; }
+button.flat:hover, headerbar button:hover { background-color: @surface_shade; }
+button.suggested-action, button.text-button.toggle:checked {
+    background-color: @primary;
+    color: @surface;
+}
+button.suggested-action label { color: @surface; }
+button.destructive-action { background-color: @red; color: @surface; }
+
+entry {
+    background-color: @surface_raised;
+    border: 1px solid @edge_dim;
+    color: @fg;
+    box-shadow: none;
+    caret-color: @primary;
+}
+entry:focus { border-color: @primary; }
+entry:disabled { background-color: @surface_shade; color: @muted; }
+
+textview.view, textview.view text, treeview.view, treeview.view.cell {
+    background-color: @surface;
+    color: @fg;
+}
+textview.view:disabled, textview.view:disabled text {
+    background-color: @surface_shade;
+    color: @muted;
+}
+selection, entry selection, textview text selection {
+    background-color: @slate;
+    color: @fg;
+}
+treeview.view.cell:selected {
+    background-color: @slate;
+    color: @fg;
+}
+treeview.view.cell:selected:focus {
+    background-color: @primary;
+    color: @surface;
+}
+treeview.view.cell:selected label { color: @fg; }
+treeview.view.cell:selected:focus label { color: @surface; }
+
+menu, .popup, popover.background, tooltip.background {
+    background-color: @surface_float;
+    color: @fg;
+    border: 1px solid @edge_dim;
+}
+menuitem { background-color: transparent; color: @fg; }
+menuitem:hover, menuitem:hover cellview {
+    background-color: @surface_shade;
+    color: @fg;
+}
+menuitem accelerator, menuitem:disabled label { color: @muted; }
+
+separator {
+    background-color: @edge_dim;
+    color: @edge_dim;
+    min-height: 1px;
+    min-width: 1px;
+}
+frame > border, box.frame { border-color: @edge_dim; }
+
+notebook tab:checked { background-color: @surface; }
+notebook:focus tab:checked { background-color: @surface; }
+statusbar { background-color: @surface_shade; }
+scrollbar trough, scale trough { background-color: @surface_shade; }
+scrollbar slider { background-color: @edge_strong; }
+scrollbar slider:hover { background-color: @muted; }
+scale highlight, progressbar progress { background-color: @primary; }
+scale:disabled highlight { background-color: @edge; }
+spinner { color: @primary; }
+spinner:disabled { color: @muted; }
+label.link:link, label.link:visited { color: @primary; }
+label.link:hover { color: @primary_bright; }
+label.link:disabled { color: @muted; }

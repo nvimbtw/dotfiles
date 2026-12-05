@@ -1,0 +1,8 @@
+# Session environment for uwsm (sourced by `uwsm start`, POSIX sh). This is
+# what nushell's env.nu used to hand Hyprland when you logged in on the
+# console; with the greeter there is no login shell in between, so the
+# session gets it from here. Interactive shells still read env.nu as before.
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$HOME/.opencode/bin:$HOME/.cargo/bin:$PATH"
+export MPD_HOST="$HOME/.config/mpd/socket"
+export LANG="en_US.UTF-8"
+export LC_ALL="en_US.UTF-8"

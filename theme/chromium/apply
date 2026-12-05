@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Publish the current Marble mode to Chromium's private GTK settings.
+set -euo pipefail
+ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+mode="$(cat "$ROOT/current/mode")"
+case "$mode" in
+    light) gtk=MarbleChromiumLight; scheme=prefer-light ;;
+    dark) gtk=MarbleChromiumDark; scheme=prefer-dark ;;
+    *) exit 1 ;;
+esac
+export DCONF_PROFILE="$ROOT/chromium/dconf-profile"
+timeout 5 gsettings set org.gnome.desktop.interface color-scheme "$scheme"
+timeout 5 gsettings set org.gnome.desktop.interface gtk-theme "$gtk"

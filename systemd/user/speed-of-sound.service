@@ -1,0 +1,10 @@
+[Unit]
+Description=Speed of Sound dictation for Hyprland
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=io.speedofsound.SpeedOfSound
+ExecStart=/home/x_x/.local/bin/speed-of-sound --background
+ExecStop=-/usr/bin/flatpak kill io.speedofsound.SpeedOfSound

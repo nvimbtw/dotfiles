@@ -1,0 +1,11 @@
+[Unit]
+Description=Suspend after five minutes with the screen locked
+PartOf=hypridle.service
+
+[Timer]
+OnActiveSec=5min
+AccuracySec=1s
+Unit=hyprlock-suspend.service
+
+# Started by hypridle's on_lock_cmd, canceled by on_unlock_cmd. Do not enable
+# at login: its clock must begin when the compositor confirms an actual lock.

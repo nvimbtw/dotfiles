@@ -1,0 +1,16 @@
+[Unit]
+Description=Voxtype local dictation with Hyprland and Eww integration
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+Environment=PATH=/home/x_x/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=/usr/bin/python3 /home/x_x/.local/share/voxtype-hyprland/bridge.py
+ExecStopPost=-/home/x_x/.config/quickshell/bin/mark clear dictation:voxtype
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=8
+
+[Install]
+WantedBy=graphical-session.target

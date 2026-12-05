@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Separate settings let open Thunar windows change mode without a restart.
+set -euo pipefail
+ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+mode="$(cat "$ROOT/current/mode")"
+case "$mode" in
+    light) title=Light; scheme=prefer-light ;;
+    dark) title=Dark; scheme=prefer-dark ;;
+    *) exit 1 ;;
+esac
+export DCONF_PROFILE="$ROOT/thunar/dconf-profile"
+timeout 5 gsettings set org.gnome.desktop.interface color-scheme "$scheme"
+timeout 5 gsettings set org.gnome.desktop.interface gtk-theme "MarbleThunar$title"
+timeout 5 gsettings set org.gnome.desktop.interface icon-theme "MarbleThunar$title"
+timeout 5 gsettings set org.gnome.desktop.interface font-name "Adwaita Sans 10"

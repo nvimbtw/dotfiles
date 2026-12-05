@@ -1,0 +1,165 @@
+/* Adwaita supplies widget behavior; Marble supplies the surfaces and spacing.
+   One ground for the whole window (toolbar, places, files, status) — the
+   panes are parted by faint hairlines, not by a darker frame — and the
+   selection is a soft wash of ink, not a coloured slab: the same quiet
+   sheet as T3 Code with its sidebar open. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/{{gtk_base}}");
+
+/* @marble:palette */
+
+@define-color theme_bg_color @surface;
+@define-color theme_fg_color @fg;
+@define-color theme_base_color @surface;
+@define-color theme_text_color @fg;
+@define-color theme_selected_bg_color alpha(@fg, 0.1);
+@define-color theme_selected_fg_color @fg;
+@define-color insensitive_fg_color @muted;
+@define-color insensitive_bg_color @surface_shade;
+@define-color borders @hairline;
+@define-color placeholder_text_color @muted;
+@define-color warning_color @yellow;
+@define-color error_color @red;
+@define-color success_color @green;
+
+* {
+    background-image: none;
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+}
+.background { background-color: @surface; color: @fg; }
+.view, iconview.view, treeview.view, textview.view, textview.view text {
+    background-color: @surface;
+    color: @fg;
+}
+.view:selected, .view:selected:focus, .view:selected:backdrop,
+iconview.view:selected, treeview.view:selected {
+    background-color: alpha(@fg, 0.1);
+    color: @fg;
+    border-radius: 7px;
+}
+.view:hover, iconview.view:hover { background-color: alpha(@fg, 0.04); border-radius: 7px; }
+selection, entry selection { background-color: alpha(@primary, 0.35); color: @fg; }
+*:disabled { color: @muted; }
+
+toolbar, headerbar, menubar {
+    background-color: @surface;
+    color: @fg_dim;
+    border: none;
+    border-bottom: 1px solid alpha(@hairline, 0.45);
+    box-shadow: none;
+    padding: 5px 8px;
+}
+toolbar button, headerbar button {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 3px;
+}
+button {
+    background-color: @surface_raised;
+    color: @fg_dim;
+    border: 1px solid @hairline;
+    border-radius: 4px;
+    box-shadow: none;
+    outline-offset: -2px;
+}
+button.flat, toolbar button, headerbar button {
+    background-color: transparent;
+    border-color: transparent;
+}
+button:hover { background-color: @surface_shade; color: @fg; }
+button:checked, button:active { background-color: alpha(@fg, 0.1); color: @fg; }
+button.suggested-action { background-color: @primary; color: @surface; }
+button.destructive-action { background-color: @red; color: @surface; }
+
+entry {
+    min-height: 24px;
+    padding: 3px 10px;
+    background-color: @surface_raised;
+    color: @fg;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    box-shadow: none;
+    caret-color: @primary;
+}
+entry:focus { border-color: alpha(@primary, 0.6); }
+
+/* Thunar's shortcuts pane uses a treeview, distinct from the file view. */
+.sidebar, .sidebar .view, .shortcuts-pane, .shortcuts-pane .view {
+    background-color: @surface;
+    color: @fg_dim;
+}
+.sidebar .view, .shortcuts-pane { -gtk-icon-style: symbolic; }
+/* the place you are in: a faint wash, its name in the primary — like the
+   current thread in T3's sidebar */
+.sidebar .view:selected, .sidebar .view:selected:focus,
+.shortcuts-pane:selected, .shortcuts-pane:selected:focus {
+    background-color: alpha(@fg, 0.07);
+    color: @primary;
+    border-radius: 7px;
+}
+.sidebar .view { padding: 5px 6px; }
+paned > separator { background-color: alpha(@hairline, 0.45); min-width: 1px; min-height: 1px; }
+
+notebook > header {
+    background-color: @surface;
+    border: none;
+    border-bottom: 1px solid @hairline;
+    padding: 0 8px;
+}
+notebook > header tab {
+    padding: 6px 12px;
+    color: @muted;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    min-height: 22px;
+}
+notebook > header tab:checked {
+    color: @fg;
+    background-color: @surface;
+    box-shadow: inset 0 -2px @primary;
+}
+notebook > header tab button { min-height: 16px; min-width: 16px; padding: 0; }
+statusbar {
+    background-color: @surface;
+    color: @muted;
+    border-top: 1px solid alpha(@hairline, 0.45);
+    padding: 3px 10px;
+    font-family: "MonaspiceNe Nerd Font", monospace;
+    font-size: 10px;
+}
+scrollbar, scrollbar trough { background-color: transparent; border: none; }
+/* a hairline thumb, like everywhere else */
+scrollbar slider {
+    min-width: 3px;
+    min-height: 3px;
+    border: 3px solid transparent;
+    border-radius: 3px;
+    background-clip: padding-box;
+    background-color: alpha(@edge_strong, 0.7);
+}
+scrollbar slider:hover { background-color: @muted; min-width: 5px; }
+
+menu, .popup, popover.background, tooltip.background {
+    background-color: @surface_raised;
+    color: @fg;
+    border: 1px solid alpha(@hairline, 0.6);
+    border-radius: 10px;
+    box-shadow: none;
+}
+menu { padding: 5px; }
+menuitem { padding: 6px 10px; border-radius: 6px; }
+menuitem:hover { background-color: alpha(@fg, 0.08); color: @fg; }
+menuitem:disabled, menuitem accelerator { color: @muted; }
+separator { background-color: @hairline; min-height: 1px; min-width: 1px; }
+frame > border { border-color: @hairline; }
+progressbar trough { background-color: @surface_shade; }
+progressbar progress { background-color: @primary; }
+check:checked, radio:checked, switch:checked { background-color: @primary; color: @surface; }
+rubberband { background-color: alpha(@primary, .16); border: 1px solid @primary; }
+
+/* Comfortable targets without the stock icon grid's excessive gaps. */
+.thunar {
+    -ThunarAbstractIconView-row-spacing: 12;
+    -ThunarAbstractIconView-column-spacing: 12;
+}

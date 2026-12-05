@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Reinstall the integration after moving these dotfiles to a new machine.
+set -euo pipefail
+ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+command -v /usr/bin/Thunar >/dev/null
+test -r "$ROOT/out/dark/thunar/share/themes/MarbleThunarDark/gtk-3.0/gtk.css"
+
+python3 - "$ROOT" <<'PY'
+from pathlib import Path
+from datetime import datetime
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+root = Path(sys.argv[1])
+config = root.parent
+data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
+backup = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'marble-thunar/backups' / datetime.now().strftime('%Y%m%d-%H%M%S')
+launcher = root / 'thunar/thunar'
+
+def write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        previous = path.read_text()
+        if previous == content:
+            return
+        saved = backup / path.relative_to(Path.home())
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_text(previous)
+    path.write_text(content)
+
+def quoted(path):
+    return '"' + str(path).replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$') + '"'
+
+binpath = Path.home() / '.local/bin/thunar'
+binpath.parent.mkdir(parents=True, exist_ok=True)
+if not binpath.is_symlink() and binpath.exists():
+    raise SystemExit(f'Refusing to replace existing executable: {binpath}')
+if binpath.is_symlink():
+    if binpath.resolve() != launcher.resolve():
+        raise SystemExit(f'Refusing to replace existing symlink: {binpath}')
+else:
+    binpath.symlink_to(launcher)
+
+for name in ('thunar.desktop', 'thunar-settings.desktop', 'thunar-bulk-rename.desktop'):
+    desktop = (Path('/usr/share/applications') / name).read_text()
+    desktop = re.sub(r'^Exec=thunar-settings\b', lambda _: 'Exec=' + quoted(launcher) + ' --preferences', desktop, flags=re.M)
+    desktop = re.sub(r'^Exec=(?:/usr/bin/)?[Tt]hunar\b', lambda _: 'Exec=' + quoted(launcher), desktop, flags=re.M)
+    write(data / 'applications' / name, desktop)
+
+# Cover browser "Show in folder", D-Bus activation, and explicit service starts.
+for name in ('org.xfce.Thunar.service', 'org.xfce.Thunar.FileManager1.service'):
+    service = (Path('/usr/share/dbus-1/services') / name).read_text()
+    service = re.sub(r'^Exec=.*$', lambda _: f'Exec={quoted(launcher)} --gapplication-service', service, flags=re.M)
+    # Launch in the requesting desktop session rather than routing through a
+    # detached daemon. Keep the service override below for explicit starts.
+    service = re.sub(r'^SystemdService=.*\n?', '', service, flags=re.M)
+    write(data / 'dbus-1/services' / name, service + ('\n' if not service.endswith('\n') else ''))
+write(config / 'systemd/user/thunar.service.d/marble.conf', f'[Service]\nExecStart=\nExecStart={quoted(launcher)} --daemon\n')
+
+settings = {
+    'default-view': ('string', 'ThunarIconView'),
+    'last-view': ('string', 'ThunarIconView'),
+    'last-icon-view-zoom-level': ('string', 'THUNAR_ZOOM_LEVEL_100_PERCENT'),
+    'last-side-pane': ('string', 'THUNAR_SIDEPANE_TYPE_SHORTCUTS'),
+    'last-menubar-visible': ('bool', 'false'),
+    'last-statusbar-visible': ('bool', 'true'),
+    'last-show-hidden': ('bool', 'false'),
+    'last-separator-position': ('int', '195'),
+    'last-window-width': ('int', '1100'),
+    'last-window-height': ('int', '720'),
+    'misc-use-csd': ('bool', 'false'),
+    'misc-always-show-tabs': ('bool', 'false'),
+    'misc-single-click': ('bool', 'false'),
+    'misc-folders-first': ('bool', 'true'),
+    'misc-directory-specific-settings': ('bool', 'true'),
+    'misc-small-toolbar-icons': ('bool', 'true'),
+    'misc-thumbnail-mode': ('string', 'THUNAR_THUMBNAIL_MODE_ONLY_LOCAL'),
+    'misc-thumbnail-draw-frames': ('bool', 'false'),
+    'shortcuts-icon-size': ('string', 'THUNAR_ICON_SIZE_16'),
+    'shortcuts-icon-emblems': ('bool', 'false'),
+    'misc-image-size-in-statusbar': ('bool', 'true'),
+}
+for name, (kind, value) in settings.items():
+    cmd = ['xfconf-query', '-c', 'thunar', '-p', '/' + name]
+    exists = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    subprocess.run(cmd + ([] if exists else ['-n', '-t', kind]) + ['-s', value], check=True)
+
+actions_file = config / 'Thunar/uca.xml'
+actions = ET.fromstring(actions_file.read_text()) if actions_file.exists() else ET.Element('actions')
+for old in list(actions):
+    if old.findtext('description') == 'Example for a custom action' and old.findtext('command') == 'exo-open --working-directory %f --launch TerminalEmulator':
+        actions.remove(old)
+for unique_id, name, mode, icon, description, kinds, field in [
+    ('marble-ghostty', 'Open in Ghostty', 'terminal', 'utilities-terminal', 'Open a terminal in this folder', ['directories'], '%f'),
+    ('marble-nvim', 'Open in Neovim', 'nvim', 'nvim', 'Edit the selection in Neovim inside Ghostty', ['directories', 'text-files', 'other-files'], '%F'),
+]:
+    for old in list(actions):
+        if old.findtext('unique-id') == unique_id:
+            actions.remove(old)
+    action = ET.SubElement(actions, 'action')
+    for key, value in {
+        'icon': icon, 'name': name, 'unique-id': unique_id,
+        'command': f'{quoted(root / "thunar/action")} {mode} {field}',
+        'description': description, 'patterns': '*',
+    }.items():
+        ET.SubElement(action, key).text = value
+    for kind in kinds:
+        ET.SubElement(action, kind)
+    ET.SubElement(action, 'startup-notify')
+ET.indent(actions, space='  ')
+write(actions_file, '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(actions, encoding='unicode') + '\n')
+
+# Keep any existing bookmarks, appending only useful directories that exist.
+bookmarks_file = config / 'gtk-3.0/bookmarks'
+bookmarks = bookmarks_file.read_text() if bookmarks_file.exists() else ''
+for directory, label in [('Downloads', 'Downloads'), ('Documents', 'Documents'), ('Pictures', 'Pictures'), ('Music', 'Music'), ('Videos', 'Videos'), ('Programming', 'Projects'), ('.config', 'Dotfiles')]:
+    folder = Path.home() / directory
+    if folder.is_dir() and folder.as_uri() not in bookmarks:
+        bookmarks = bookmarks.rstrip('\n') + ('\n' if bookmarks else '') + f'{folder.as_uri()} {label}\n'
+write(bookmarks_file, bookmarks)
+
+# On this machine no XDG user directories were defined, so Documents/Downloads
+# appeared as generic folders. Define existing directories without moving any.
+user_dirs = config / 'user-dirs.dirs'
+if not user_dirs.exists():
+    entries = []
+    for key, directory in [('DESKTOP', 'Desktop'), ('DOWNLOAD', 'Downloads'), ('TEMPLATES', 'Templates'), ('PUBLICSHARE', 'Public'), ('DOCUMENTS', 'Documents'), ('MUSIC', 'Music'), ('PICTURES', 'Pictures'), ('VIDEOS', 'Videos')]:
+        if (Path.home() / directory).is_dir():
+            entries.append(f'XDG_{key}_DIR="$HOME/{directory}"')
+    write(user_dirs, '# Standard folders used by file managers; no files are moved.\n' + '\n'.join(entries) + '\n')
+PY
+
+update-desktop-database "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+xdg-mime default thunar.desktop inode/directory
+systemctl --user daemon-reload
+"$ROOT/thunar/apply"
+printf 'Installed Marble Thunar launchers, defaults, actions and bookmarks.\n'

@@ -1,0 +1,27 @@
+[Icon Theme]
+Name=Marble Thunar Dark
+Comment=Colloid icons in Marble clay
+Inherits=Colloid-Dark,Papirus-Dark,Adwaita,hicolor
+Directories=places/16,places/22,places/24,places/scalable
+
+[places/16]
+Size=16
+Type=Fixed
+Context=Places
+
+[places/22]
+Size=22
+Type=Fixed
+Context=Places
+
+[places/24]
+Size=24
+Type=Fixed
+Context=Places
+
+[places/scalable]
+Size=64
+MinSize=25
+MaxSize=512
+Type=Scalable
+Context=Places

@@ -1,0 +1,12 @@
+[Unit]
+Description=Marble — resolve and apply the colour mode
+Documentation=file:///home/x_x/.config/theme/README.md
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/theme/theme apply
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,18 +1,72 @@
-theme = Kanagawa Dragon
-background = #181616
-cursor-color = #c4b28a
+# Marble, dark. The theme is generated into ghostty/themes/ by
+# ~/.config/theme/build.mjs; background, cursor and selection live in it.
+theme = marble-dark
 cursor-style-blink = false
 font-family = MonaspiceNe Nerd Font Mono
 font-feature = +liga, +calt, +ss01, +ss02, +ss03, +ss04, +ss05, +ss06, +ss07, +ss08, +ss09, +ss10
 font-variation = wght=300
 font-variation-bold = wght=600
 font-size = 12
-background-opacity = 1
+# Glass. The editor already runs transparent (nvim's Normal is unpainted, and
+# so now are lualine and the snacks rail), and tmux's status bar runs on
+# bg=default — so this is the single ground the whole stack sits on.
+#
+# background-opacity is NOT set here. It is glass.surface — the same token the
+# shell's surfaces paint with — so the terminal and the bar
+# resolve to the same pixel instead of the bar sitting visibly lighter. It also
+# has to differ between light and dark, and Ghostty has one global knob with no
+# per-theme form, so it is generated per mode and pulled in below.
+# background-blur is mode-independent, so it stays here.
+background-blur = true
+# GTK 4.24 uses ext-background-effect and otherwise requests no blur on
+# Hyprland. Explicitly request it through GTK's CSS as well.
+gtk-custom-css = blur.css
+
+# The generated half — opacity today, whatever else has to move with the mode
+# later. `current` is the switcher's symlink, so this resolves to whichever
+# mode is published at the moment Ghostty reads it.
+#
+# CAVEAT, measured rather than assumed: SIGUSR2 reloads the config but does NOT
+# re-apply background-opacity to windows that already exist — the value is
+# baked into a surface when it is created. `ghostty +show-config` will happily
+# report the new number while every open window keeps the old one, which is a
+# genuinely confusing way to lose an afternoon. Open a new window (or restart
+# Ghostty) to see an opacity change; the colours, which come from the theme via
+# the portal, do switch live. So a mode toggle recolours instantly and
+# re-alphas only for windows opened afterwards.
+config-file = ../theme/current/ghostty.conf
 window-padding-x = 0
 window-padding-y = 0
 window-padding-balance = true
 window-padding-color = extend
 window-decoration = none
-alpha-blending = linear-corrected
-custom-shader = shaders/cursor_warp.glsl
+# sRGB blending, deliberately, and this one is load-bearing.
+#
+# Ghostty defaults to blending text alpha in LINEAR light, which is the
+# colour-scientifically correct thing to do for glyph antialiasing. It also
+# applies to background-opacity — and Qt (the shell) and
+# the compositor both blend in sRGB space. Run linear here and the terminal
+# and the bar composite the SAME paper colour at the SAME alpha with different
+# maths: measured on this wallpaper, 0.66 came out at ~94% in the terminal and
+# ~74% on the bar. The lighter the ground the further the two diverge, which is
+# why light mode is where it screamed.
+#
+# `native` gives up a little glyph-edge accuracy to make every translucent
+# surface in the rice agree. That trade is the whole point of the glass token.
+# Faint text (SGR 2) — Claude Code's "Ran 3 shell commands" lines, and any
+# tool that dims secondary output. Ghostty renders faint by blending the
+# foreground toward the BACKGROUND, so it is not a palette colour and the
+# theme cannot reach it: darkening `muted` fixed the greys everywhere except
+# here. At the 0.5 default, half-way to a light translucent ground is close to
+# invisible: measured 2.01:1 against the light translucent ground, which is not
+# text. 0.82 puts it at ~3.4:1 — over the floor the build's own contrast check
+# uses — while staying clearly lighter than body text at 4.81:1, so faint still
+# reads as faint.
+#
+# Like background-opacity, this is baked into a surface when it is created:
+# existing windows keep the old value until they are reopened.
+faint-opacity = 0.82
+
+alpha-blending = native
+#custom-shader = shaders/cursor_warp.glsl
 #custom-shader-animation = true

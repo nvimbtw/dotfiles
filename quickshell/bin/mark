@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Put a word on the Marble island (quickshell/services/Modes.qml watches these
+# files; priority lives in Modes.qml).
+#   mark set <source[:instance]> <label> [steady]
+#   mark clear <source[:instance]>
+# The optional legacy "steady" flag is accepted and ignored.
+set -eu
+DIR="${XDG_RUNTIME_DIR:-/tmp}/eww-mark"
+source=${2:-}
+if [[ ! "$source" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_:.-]*$ ]]; then
+    echo "mark: expected a source name" >&2
+    exit 1
+fi
+case "${1:-}" in
+set)
+    [[ -d "$DIR" ]] || mkdir -p "$DIR"
+    label=${3:?expected a label}
+    value=$(printf '%s\t%s' "$label" "${4:-}")
+    target="$DIR/$source"
+    # Tmux refreshes repeatedly; identical signals need no filesystem event.
+    [[ -f "$target" && "$(cat "$target")" == "$value" ]] && exit 0
+    temporary=$(mktemp "$DIR/.mode.XXXXXX")
+    trap 'rm -f "$temporary"' EXIT
+    printf '%s\n' "$value" > "$temporary"
+    mv -f "$temporary" "$target"
+    ;;
+clear)
+    if [[ -e "$DIR/$source" || -L "$DIR/$source" ]]; then
+        rm -f "$DIR/$source"
+    fi
+    ;;
+*)
+    echo "usage: mark set <source> <label> [steady] | clear <source>" >&2
+    exit 1
+    ;;
+esac

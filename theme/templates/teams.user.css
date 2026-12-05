@@ -1,0 +1,70 @@
+/* ==UserStyle==
+@name           Marble — Teams
+@namespace      marble.teams
+@version        1.0.0
+@description    Marble paper and stone for Microsoft Teams, following the desktop's light/dark preference.
+@author         Marble
+@license        MIT
+@preprocessor   default
+==/UserStyle== */
+
+@-moz-document domain("teams.cloud.microsoft"), domain("teams.microsoft.com"), domain("teams.live.com") {
+    /* @marble:palettes */
+
+    :root, .fui-FluentProvider {
+        /* @marble:tokens */
+
+        --fontFamilyBase: "Inter", "Segoe UI", system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif !important;
+        --fontFamilyNumeric: var(--fontFamilyBase) !important;
+        --fontFamilyMonospace: "MonaspiceNe Nerd Font", ui-monospace, monospace !important;
+        color-scheme: var(--m-scheme) !important;
+        accent-color: var(--m-primary);
+        scrollbar-color: var(--m-edge-strong) var(--m-surface);
+    }
+
+    body {
+        background-color: var(--m-surface) !important;
+        color: var(--m-fg) !important;
+        font-family: var(--fontFamilyBase) !important;
+    }
+
+    h1, h2, [role="heading"][aria-level="1"], [role="heading"][aria-level="2"],
+    #entity-header-title-area-prim .fui-StyledText {
+        font-family: "Fraunces", Georgia, serif !important;
+        font-weight: 500;
+    }
+
+    /* These shell surfaces use literal colors in some Teams views. */
+    [data-tid="entity-header"],
+    [data-tid="app-layout-area--main"] > [data-tid="slot-measurer"] {
+        background-color: var(--m-surface) !important;
+        border-color: var(--m-edge-dim) !important;
+    }
+
+    [data-tid="message-body"] a { color: var(--m-primary) !important; }
+
+    /* Teams paints sent bubbles with a literal purple, outside Fluent tokens. */
+    .fui-ChatMyMessage__body {
+        background-color: var(--m-surface-shade) !important;
+        color: var(--m-fg) !important;
+        border: 1px solid var(--m-edge-dim) !important;
+    }
+    .fui-ChatMyMessage__body:hover { background-color: var(--m-surface-sunk) !important; }
+    .fui-ChatMessage__body {
+        background-color: var(--m-surface-raised) !important;
+        color: var(--m-fg) !important;
+    }
+    [role="treeitem"][aria-selected="true"] .fui-TreeItemLayout {
+        background-color: var(--m-slate) !important;
+    }
+
+    pre, code, kbd, samp { font-family: var(--fontFamilyMonospace) !important; }
+    pre { background-color: var(--m-surface-dim) !important; color: var(--m-fg) !important; }
+    :not(pre) > code { background-color: var(--m-surface-shade) !important; color: var(--m-clay) !important; }
+    pre code { background-color: transparent !important; color: var(--m-fg) !important; }
+
+    ::selection { background-color: var(--m-slate) !important; color: var(--m-fg) !important; }
+    :focus-visible { outline-color: var(--m-primary) !important; }
+    textarea, [contenteditable="true"] { caret-color: var(--m-primary); }
+    input::placeholder, textarea::placeholder { color: var(--m-muted) !important; opacity: 1; }
+}

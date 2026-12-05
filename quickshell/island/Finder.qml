@@ -1,0 +1,492 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import Quickshell.Networking
+import "../services"
+import "../components"
+import ".."
+
+// The finder, grown out of the island. One surface, three kinds of list:
+//
+//   apps     desktop entries, ranked by what you actually open;
+//            start with ">" to run a shell command instead
+//   windows  every open window, by title and class
+//   run      programs on $PATH (rofi's `run`); typed arguments run as-is
+//   wifi     networks (connected, saved, then by signal): Enter joins, or
+//            leaves the one you are on; a new secured network turns the
+//            field into a password prompt in place (Escape goes back)
+//   timer    "25m focus", "1h30", "90s", "1:30" — or a preset; apps mode
+//            offers the same row whenever the query reads as a duration
+//   pick     whatever a script handed `marble-menu` (dmenu / rofi -dmenu)
+//
+// Type to filter; arrows / Tab / Ctrl+N,P move; Enter takes the highlighted
+// row (or, in a picker, what you typed if nothing matches); Shift+Enter
+// takes the typed text as-is. Escape or a click outside folds it away.
+IslandView {
+    id: root
+
+    property string mode: "apps"
+    signal closeRequested
+
+    property string query: ""
+    property int selected: 0
+    readonly property int visibleRows: 8
+    readonly property int rowH: 42
+
+    readonly property var req: Picker.request
+    // the network waiting for its password (wifi mode)
+    property var wifiAsk: null
+    readonly property bool password: (mode === "pick" && (req?.password ?? false)) || (mode === "wifi" && wifiAsk !== null)
+    readonly property string prompt: mode === "pick" ? (req?.prompt ?? "") : mode === "windows" ? "Windows" : mode === "run" ? "Run" : mode === "timer" ? "Timer" : mode === "wifi" ? (wifiAsk ? "Password" : "Wi-Fi") : ""
+    readonly property string placeholder: {
+        if (mode === "pick")
+            return req?.placeholder || (password ? "Password" : (req?.items?.length ? "Filter…" : "Type…"));
+        if (mode === "windows")
+            return "Go to…";
+        if (mode === "run")
+            return "Command…";
+        if (mode === "timer")
+            return "25m focus, 1h30, 90s…";
+        if (mode === "wifi")
+            return wifiAsk ? "for " + wifiAsk.name : (Networking.wifiEnabled ? "Filter networks…" : "Wi-Fi is off");
+        return "Open…";
+    }
+
+    // ── sources ─────────────────────────────────────────────────────────
+    readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay)
+
+    readonly property var usage: {
+        try {
+            return JSON.parse(usageFile.text() || "{}");
+        } catch (e) {
+            return {};
+        }
+    }
+    FileView {
+        id: usageFile
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/marble/launcher.json"
+        blockLoading: true
+        printErrors: false
+    }
+
+    // every executable on $PATH, for run mode
+    property var bins: []
+    Process {
+        id: binScan
+        command: ["sh", "-c", "IFS=:; for d in $PATH; do [ -d \"$d\" ] && find \"$d\" -maxdepth 1 \\( -type f -o -type l \\) -perm -u+x -printf '%f\\n' 2>/dev/null; done | sort -u"]
+        stdout: StdioCollector {
+            onStreamFinished: root.bins = text.split("\n").filter(b => b)
+        }
+    }
+    onModeChanged: if (mode === "run" && !binScan.running) binScan.running = true
+
+    function score(text, q) {
+        const t = text.toLowerCase();
+        if (t === q)
+            return 100;
+        if (t.startsWith(q))
+            return 80;
+        if (t.split(/[\s\-_./]/).some(w => w.startsWith(q)))
+            return 60;
+        if (t.includes(q))
+            return 40;
+        return 0;
+    }
+
+    function timerRow(p) {
+        return { label: "Timer  " + Timers.fmt(p.ms) + (p.label ? "  ·  " + p.label : ""), sub: Timers.active ? "replaces the running one" : "start", icon: "", timer: p };
+    }
+
+    function iconFor(name) {
+        return name ? (Quickshell.iconPath(name, true) || Quickshell.iconPath(name.toLowerCase(), true) || "") : "";
+    }
+
+    readonly property var results: {
+        const q = query.trim().toLowerCase();
+        if (mode === "pick") {
+            if (password)
+                return [];
+            const items = req?.items ?? [];
+            if (!q)
+                return items;
+            const out = [];
+            for (const it of items) {
+                const s = score(it.label, q);
+                if (s > 0)
+                    out.push({ it, s });
+            }
+            out.sort((a, b) => b.s - a.s);
+            return out.map(x => x.it);
+        }
+        if (mode === "windows") {
+            const wins = Hyprland.toplevels.values.map(t => ({
+                        label: t.title || "(untitled)",
+                        sub: t.lastIpcObject?.class ?? "",
+                        icon: iconFor(t.lastIpcObject?.class ?? ""),
+                        ws: t.workspace?.id ?? 0,
+                        address: t.address
+                    }));
+            const f = !q ? wins : wins.filter(w => score(w.label, q) > 0 || score(w.sub, q) > 0);
+            const roman = n => [["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]].reduce((acc, [k, v]) => {
+                    while (n >= v) {
+                        acc += k;
+                        n -= v;
+                    }
+                    return acc;
+                }, "");
+            return f.sort((a, b) => a.ws - b.ws).map(w => Object.assign(w, {
+                        sub: w.sub.split(".").pop().toLowerCase() + (w.ws > 0 ? "  ·  " + roman(w.ws) : "")
+                    }));
+        }
+        if (mode === "wifi") {
+            if (wifiAsk)
+                return [];
+            const rows = [];
+            for (const n of Net.networks) {
+                if (q && score(n.name, q) <= 0)
+                    continue;
+                const bits = [];
+                if (n.connected)
+                    bits.push("connected");
+                else if (n.state === ConnectionState.Connecting)
+                    bits.push("connecting…");
+                else if (n.known)
+                    bits.push("saved");
+                if (Net.secured(n))
+                    bits.push("󰌾");
+                bits.push(Net.percent(n.signalStrength) + "%");
+                rows.push({ label: n.name, sub: bits.join("  "), glyph: Net.glyphFor(n.signalStrength), tone: n.connected ? Theme.leaf : n.known ? Theme.ink : Theme.inkDim, net: n });
+            }
+            rows.push({ label: Networking.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on", sub: "", glyph: Networking.wifiEnabled ? "󰖪" : "󰖩", tone: Theme.muted, toggle: true });
+            return rows;
+        }
+        if (mode === "timer") {
+            const p = Timers.parse(query);
+            if (p)
+                return [timerRow(p)];
+            if (query.trim())
+                return [];
+            return [["1m", ""], ["5m", ""], ["10m", ""], ["25m", "focus"], ["50m", "deep work"], ["1h", ""]].map(([d, l]) => timerRow({ ms: Timers.parse(d).ms, label: l }));
+        }
+        if (mode === "run") {
+            const typed = query.trim();
+            if (!typed)
+                return [];
+            const word = typed.split(/\s+/)[0].toLowerCase();
+            const hasArgs = /\s/.test(typed);
+            const hits = [];
+            if (!hasArgs) {
+                for (const b of bins) {
+                    const sc = score(b, word);
+                    if (sc > 0)
+                        hits.push({ b, sc: sc - b.length * 0.01 });
+                }
+                hits.sort((x, y) => y.sc - x.sc);
+            }
+            const rows = hits.slice(0, 30).map(h => ({ label: h.b, sub: "", icon: iconFor(h.b), run: h.b }));
+            if (hasArgs || !rows.some(r => r.label === typed))
+                rows.push({ label: typed, sub: "run as typed", icon: "", run: typed });
+            return rows;
+        }
+        // apps — a query that reads as a duration ("25m tea") offers a timer first
+        const asTimer = /^\d+(?:\.\d+)?\s*(h|m|s|min|sec|hr)|^\d+:\d{2}/i.test(q) ? Timers.parse(query) : null;
+        if (q.startsWith(">")) {
+            const cmd = query.trim().slice(1).trim();
+            return cmd ? [{ label: cmd, sub: "run in shell", icon: "", run: cmd }] : [];
+        }
+        if (!q)
+            return apps.filter(a => (usage[a.id] ?? 0) > 0).sort((a, b) => usage[b.id] - usage[a.id]).slice(0, 6).map(a => ({ label: a.name, sub: a.genericName || "", icon: iconFor(a.icon), app: a }));
+        const scored = [];
+        for (const a of apps) {
+            let s = score(a.name, q);
+            if (!s && ((a.genericName ?? "").toLowerCase().includes(q) || (a.keywords ?? []).some(k => k.toLowerCase().startsWith(q))))
+                s = 20;
+            if (s > 0)
+                scored.push({ a, s: s + Math.min(10, usage[a.id] ?? 0) });
+        }
+        scored.sort((x, y) => y.s - x.s || x.a.name.localeCompare(y.a.name));
+        const appRows = scored.slice(0, 30).map(x => ({ label: x.a.name, sub: x.a.genericName || x.a.comment || "", icon: iconFor(x.a.icon), app: x.a }));
+        return asTimer ? [timerRow(asTimer)].concat(appRows) : appRows;
+    }
+
+    // ── taking a choice ─────────────────────────────────────────────────
+    property bool answered: false
+
+    function take(row, typedOnly) {
+        if (mode === "pick") {
+            answered = true;
+            if (typedOnly || !row)
+                Picker.finish(true, input.text);
+            else
+                Picker.finish(true, row.value);
+            closeRequested();
+            return;
+        }
+        if (mode === "wifi") {
+            if (wifiAsk) {
+                if (input.text) {
+                    Net.join(wifiAsk, input.text);
+                    wifiAsk = null;
+                    closeRequested();
+                }
+                return;
+            }
+            if (!row)
+                return;
+            if (row.toggle) {
+                Networking.wifiEnabled = !Networking.wifiEnabled;
+                return;
+            }
+            if (row.net.connected) {
+                Net.leave(row.net);
+            } else if (row.net.known || !Net.secured(row.net)) {
+                Net.join(row.net, "");
+            } else {
+                // a new secured network: ask for its password right here
+                wifiAsk = row.net;
+                input.text = "";
+                return;
+            }
+            closeRequested();
+            return;
+        }
+        if (!row)
+            return;
+        if (row.timer) {
+            Timers.start(row.timer.ms, row.timer.label);
+        } else if (mode === "windows") {
+            Hyprland.dispatch("focuswindow address:0x" + row.address);
+        } else if (row.run) {
+            Quickshell.execDetached(["sh", "-c", row.run]);
+        } else if (row.app) {
+            const u = Object.assign({}, usage);
+            u[row.app.id] = (u[row.app.id] ?? 0) + 1;
+            usageFile.setText(JSON.stringify(u));
+            row.app.execute();
+        }
+        closeRequested();
+    }
+
+    function reset() {
+        answered = false;
+        wifiAsk = null;
+        query = "";
+        input.text = "";
+        selected = firstChoice();
+        input.forceActiveFocus();
+    }
+    // in wifi, start on the first network you are NOT on, so a stray Enter
+    // switches rather than disconnects
+    function firstChoice() {
+        if (mode === "wifi" && results.length > 1 && results[0].net?.connected)
+            return 1;
+        return 0;
+    }
+
+    onActiveChanged: {
+        if (mode === "wifi")
+            Net.scan(active);
+        if (active) {
+            reset();
+            mark.play();
+        } else if (mode === "pick" && !answered) {
+            // folded away without an answer: tell the script
+            Picker.finish(false, "");
+        }
+    }
+    onQueryChanged: selected = query ? 0 : firstChoice()
+
+    readonly property int shownRows: Math.min(results.length, visibleRows)
+    implicitWidth: 580
+    implicitHeight: 60 + (shownRows ? shownRows * rowH + 16 : 0)
+
+    // ── the search line ─────────────────────────────────────────────────
+    Item {
+        id: head
+        width: parent.width
+        height: 58
+
+        Flora {
+            id: mark
+            name: "blossom"
+            x: 20
+            anchors.verticalCenter: parent.verticalCenter
+            width: 24
+            height: 24
+            stepMs: 55
+            Component.onCompleted: rest()
+        }
+
+        Text {
+            id: promptLabel
+            anchors {
+                left: mark.right
+                leftMargin: 14
+                verticalCenter: parent.verticalCenter
+            }
+            visible: root.prompt.length > 0
+            text: root.prompt.replace(/[:›>]\s*$/, "").toUpperCase()
+            color: Theme.primary
+            font.family: Theme.mono
+            font.pixelSize: Theme.textXs
+            font.letterSpacing: 1.4
+        }
+
+        TextInput {
+            id: input
+            anchors {
+                left: promptLabel.visible ? promptLabel.right : mark.right
+                leftMargin: 14
+                right: parent.right
+                rightMargin: 22
+                verticalCenter: parent.verticalCenter
+            }
+            color: Theme.ink
+            font.family: Theme.sans
+            font.pixelSize: 17
+            echoMode: root.password ? TextInput.Password : TextInput.Normal
+            passwordCharacter: "•"
+            selectionColor: Theme.sunk
+            selectedTextColor: Theme.ink
+            clip: true
+            cursorDelegate: Rectangle {
+                width: 1.5
+                color: Theme.primary
+            }
+            onTextChanged: root.query = text
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !input.text
+                text: root.placeholder
+                color: Theme.muted
+                font.family: Theme.sans
+                font.pixelSize: 17
+            }
+
+            Keys.onPressed: event => {
+                const ctrl = event.modifiers & Qt.ControlModifier;
+                if (event.key === Qt.Key_Escape) {
+                    if (root.wifiAsk) {
+                        root.wifiAsk = null;
+                        input.text = "";
+                    } else {
+                        root.closeRequested();
+                    }
+                } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J))) {
+                    root.selected = Math.min(root.results.length - 1, root.selected + 1);
+                } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K))) {
+                    root.selected = Math.max(0, root.selected - 1);
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    root.take(root.results[root.selected], event.modifiers & Qt.ShiftModifier);
+                } else {
+                    return;
+                }
+                event.accepted = true;
+            }
+        }
+    }
+
+    Rectangle {
+        visible: root.shownRows > 0
+        anchors.top: head.bottom
+        x: 18
+        width: parent.width - 36
+        height: 1
+        color: Theme.alpha(Theme.hairline, 0.6)
+    }
+
+    // ── the list ────────────────────────────────────────────────────────
+    ListView {
+        id: list
+        anchors.top: head.bottom
+        anchors.topMargin: 8
+        x: 8
+        width: parent.width - 16
+        height: root.shownRows * root.rowH
+        clip: true
+        model: root.results
+        currentIndex: root.selected
+        boundsBehavior: Flickable.StopAtBounds
+        highlightFollowsCurrentItem: true
+        highlightMoveDuration: Theme.fast
+        highlightMoveVelocity: -1
+        highlight: Rectangle {
+            radius: 12
+            color: Theme.shade
+        }
+
+        delegate: Item {
+            id: rowItem
+            required property var modelData
+            required property int index
+            width: list.width
+            height: root.rowH
+            readonly property bool current: index === root.selected
+
+            Image {
+                id: icon
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                width: visible ? 20 : 0
+                height: 20
+                visible: !!rowItem.modelData.icon
+                source: rowItem.modelData.icon ?? ""
+                sourceSize: Qt.size(40, 40)
+                smooth: true
+            }
+            Text {
+                id: glyphText
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                width: visible ? 20 : 0
+                visible: !rowItem.modelData.icon && !!rowItem.modelData.glyph
+                text: rowItem.modelData.glyph ?? ""
+                color: rowItem.modelData.tone ?? Theme.inkDim
+                font.family: Theme.icons
+                font.pixelSize: 15
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Text {
+                id: name
+                anchors {
+                    left: icon.visible ? icon.right : glyphText.visible ? glyphText.right : parent.left
+                    leftMargin: 14
+                    right: sub.left
+                    rightMargin: 12
+                    verticalCenter: parent.verticalCenter
+                }
+                text: rowItem.modelData.label
+                color: rowItem.current ? Theme.ink : Theme.inkDim
+                font.family: root.mode === "pick" ? Theme.mono : Theme.sans
+                font.pixelSize: root.mode === "pick" ? 13 : 14
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                textFormat: Text.PlainText
+            }
+            Text {
+                id: sub
+                anchors {
+                    right: parent.right
+                    rightMargin: 16
+                    verticalCenter: parent.verticalCenter
+                }
+                width: Math.min(implicitWidth, parent.width * 0.42)
+                text: rowItem.modelData.sub ?? ""
+                color: Theme.muted
+                font.family: Theme.sans
+                font.pixelSize: 12
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignRight
+            }
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: root.selected = rowItem.index
+                onClicked: root.take(rowItem.modelData, false)
+            }
+        }
+    }
+}

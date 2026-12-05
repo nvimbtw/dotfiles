@@ -1,0 +1,5 @@
+/* GTK 4.24's Wayland background-effects protocol requires an explicit blur
+ * request. Hyprland controls the actual radius via decoration.blur. */
+window {
+    backdrop-filter: blur(20px);
+}

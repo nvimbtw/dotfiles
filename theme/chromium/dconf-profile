@@ -1,0 +1,4 @@
+# Only Chromium uses this profile. Other preferences fall through to the
+# ordinary user database; Chromium's GTK theme lives in its own database.
+user-db:marble_chromium
+user-db:user

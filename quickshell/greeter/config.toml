@@ -1,0 +1,7 @@
+# greetd: the Marble greeter on the first VT. Deployed to /etc/greetd/config.toml.
+[terminal]
+vt = 1
+
+[default_session]
+command = "Hyprland --config /etc/greetd/hyprland.lua"
+user = "greeter"

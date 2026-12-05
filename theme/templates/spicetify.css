@@ -1,0 +1,104 @@
+/* Marble for Spotify (Spicetify) — dark.
+ * GENERATED into ~/.config/spicetify/Themes/Marble/user.css by `theme build`;
+ * edit this template, not the copy. Colours come from color.ini (generated
+ * from Marble's roles); this file only does type, flattening and the flora.
+ *
+ * Kept small on purpose: Spotify re-hashes its class names too, so the rules
+ * lean on Encore's CSS variables and on the handful of class names Spicetify
+ * itself relies on (Root__*, main-entityHeader-*, …).
+ */
+
+:root,
+.encore-dark-theme,
+.encore-dark-theme .encore-base-set {
+    /* @marble:flora */
+
+    --encore-title-font-stack: "Fraunces", Georgia, serif !important;
+    --encore-body-font-stack: "Adwaita Sans", ui-sans-serif, system-ui, sans-serif !important;
+    --encore-variable-font-stack: "Adwaita Sans", ui-sans-serif, system-ui, sans-serif !important;
+
+    /* Encore's own grounds, pointed at the same steps as color.ini */
+    --background-base: var(--spice-main) !important;
+    --background-highlight: var(--spice-highlight) !important;
+    --background-press: var(--spice-highlight-elevated) !important;
+    --background-elevated-base: var(--spice-main-elevated) !important;
+    --background-elevated-highlight: var(--spice-highlight) !important;
+    --background-tinted-base: rgba(var(--spice-rgb-text), 0.06) !important;
+    --background-tinted-highlight: rgba(var(--spice-rgb-text), 0.1) !important;
+    --text-base: var(--spice-text) !important;
+    --text-subdued: var(--spice-subtext) !important;
+    --text-bright-accent: var(--spice-button) !important;
+    --essential-base: var(--spice-text) !important;
+    --essential-subdued: var(--spice-misc) !important;
+    --decorative-subdued: var(--spice-highlight) !important;
+}
+
+body {
+    font-family: var(--encore-body-font-stack);
+}
+
+/* names in the serif: playlist, album and artist titles */
+.main-entityHeader-title h1,
+[data-testid="entityTitle"] h1,
+h1.encore-text-headline-large,
+h1.encore-text-headline-medium {
+    font-family: var(--encore-title-font-stack) !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.01em !important;
+}
+
+/* figures read as figures */
+[data-testid="playback-position"],
+[data-testid="playback-duration"],
+.main-trackList-rowDuration,
+.main-trackList-number {
+    font-family: "MonaspiceNe Nerd Font", ui-monospace, monospace !important;
+    font-size: 12px !important;
+}
+
+/* flat: no colour washes pulled out of the cover art */
+.main-entityHeader-backgroundColor,
+.main-entityHeader-overlay,
+.main-actionBarBackground-background,
+.main-home-homeHeader,
+.main-topBar-background {
+    background: var(--spice-main) !important;
+    background-image: none !important;
+}
+
+/* the now-playing bar sits on the frame, parted by a hairline */
+.Root__now-playing-bar,
+footer[data-testid="now-playing-bar"] {
+    background: var(--spice-player) !important;
+    border-top: 1px solid var(--spice-misc-hairline, rgba(var(--spice-rgb-text), 0.08));
+}
+
+/* the progress and volume bars: thin, leaf green while you hold them */
+.progress-bar {
+    --fg-color: var(--spice-text) !important;
+    --bg-color: rgba(var(--spice-rgb-text), 0.16) !important;
+}
+.progress-bar:hover,
+.progress-bar:focus-within {
+    --fg-color: var(--spice-button) !important;
+}
+
+/* a sprig at the foot of the library, as in the shell and in Discord */
+.Root__nav-bar {
+    position: relative;
+}
+.Root__nav-bar::after {
+    content: "";
+    position: absolute;
+    right: 14px;
+    bottom: 10px;
+    width: 64px;
+    height: 104px;
+    background: var(--m-sprig) bottom right / contain no-repeat;
+    opacity: 0.2;
+    pointer-events: none;
+}
+
+::selection {
+    background: rgba(var(--spice-rgb-notification), 0.35);
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Install the same launcher for shell, rofi drun, URL handlers and desktop actions.
+set -euo pipefail
+ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+launcher="$ROOT/chromium/chromium"
+bin="$HOME/.local/bin/chromium"
+applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$(dirname "$bin")" "$applications"
+if [[ -e "$bin" || -L "$bin" ]]; then
+    [[ "$(readlink -f "$bin")" == "$launcher" ]] || {
+        printf '%s already exists; refusing to replace it.\n' "$bin" >&2
+        exit 1
+    }
+else
+    ln -s "$launcher" "$bin"
+fi
+# Keep the distribution's translations, MIME handlers and private-window action.
+python3 - "$launcher" "$applications/chromium.desktop" <<'PY'
+from pathlib import Path
+import sys
+launcher, target = sys.argv[1:]
+source = Path('/usr/share/applications/chromium.desktop').read_text()
+escaped = launcher.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$')
+source = source.replace('Exec=/usr/bin/chromium', 'Exec="' + escaped + '"')
+Path(target).write_text(source)
+PY
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$applications"
+fi
+printf 'Installed Chromium Marble launcher and desktop entry.\n'

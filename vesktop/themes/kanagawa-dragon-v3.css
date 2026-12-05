@@ -1,8 +1,13 @@
 /* kanagawa-dragon-v3.css - Kanagawa Dragon (Editorial v3) for Discord
- * v3 = v1's rounded corners + thin borders, plus: italics in Neon (no Radon),
- * a 50/30/20 color system (Sand primary / Aqua referenced-content / Red alerts),
- * two-tone fade gradients on mention & reply highlights, and the v2 niceties
- * (uppercase masthead, quieted timestamps, hover-only scrollbars, flat nameplate). */
+ * v3 = v1's rounded corners + thin borders, two-tone fade gradients on
+ * mention & reply highlights, and the v2 niceties (uppercase masthead,
+ * quieted timestamps, hover-only scrollbars, flat nameplate).
+ * v3.1 — matched to tadejgungl.com: Blue primary / Sand referenced-content /
+ * Red alerts, Fraunces display + Inter UI type (mono stays Monaspice),
+ * asterisk DM mark, mono-caps mastheads, Fraunces bylines. */
+
+/* portfolio faces — Fraunces (display) and Inter (UI) */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=Inter:ital,wght@0,300..700;1,300..700&display=swap');
 
 :root {
     container-name: root;
@@ -19,16 +24,16 @@
 body {
     container-name: body;
 
-    /* fonts — Monaspice Nerdfont family
-     * primary:  Neon (default UI text)
-     * italic:   Neon (v3 — italics use the primary face, no Radon)
+    /* fonts — portfolio pairing (tadejgungl.com)
+     * primary:  Inter (default UI text)
+     * display:  Fraunces (headings, bylines — the editorial serif)
      * small:    Krypton (compact text like timestamps, badges)
-     * code:     Neon Mono (code blocks, preformatted)
+     * code:     Monaspice Neon (code blocks, preformatted — kept from v3)
      */
-    --font-primary: 'MonaspiceNe Nerd Font', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'MonaspiceNe Nerd Font', ui-sans-serif, system-ui, sans-serif;
+    --font-primary: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Fraunces', Georgia, serif;
     --font-code: 'MonaspiceNe Nerd Font', ui-monospace, monospace;
-    --font-small: 'MonaspiceNe Nerd Font', ui-sans-serif, system-ui, sans-serif;
+    --font-small: 'MonaspiceKr Nerd Font', ui-sans-serif, system-ui, sans-serif;
 
     /* sizes */
     --gap: 2px; /* near-zero spacing between panels — editorial minimalism */
@@ -37,19 +42,14 @@ body {
     --border-thickness: 1px; /* very thin, subtle hairline panel borders */
     --custom-guild-list-width: calc(var(--guildbar-avatar-size) + var(--custom-guild-list-padding) * 2 + var(--border-thickness) * 2);
 
-    /* reduce top forehead spacing to match bottom */
-    --custom-app-top-bar-height: 12px;
+    /* top gap matches the inter-panel gap (--gap); controls live in the channel header */
+    --custom-app-top-bar-height: var(--gap);
 }
 
-body {
-    --font-primary: var(--font-primary);
-    --font-display: var(--font-display);
-    --font-code: var(--font-code);
-}
-
-/* v3: italics use the Neon (primary) face — no Radon variant */
+/* v3.1: emphasis is set in the display serif — the magazine move.
+   Fraunces italic against Inter body text, like the site's footer. */
 i, em, [style*="font-style: italic"], [style*="font-style:italic"] {
-    font-family: 'MonaspiceNe Nerd Font', ui-sans-serif, system-ui, sans-serif !important;
+    font-family: 'Fraunces', Georgia, serif !important;
 }
 
 /* small text uses Krypton variant */
@@ -429,6 +429,14 @@ i, em, [style*="font-style: italic"], [style*="font-style:italic"] {
 /* general chat bar improvements */
 .channelTextArea_f75fb0 /* chat bar */ {
     border-radius: var(--radius-md);
+    border: var(--border-thickness) solid var(--border-subtle);
+    box-sizing: border-box;
+}
+/* the message you type is body text — same face and size as messages */
+.slateTextArea_ec4baf,
+.channelTextArea_f75fb0 [class*="placeholder"] {
+    font-family: var(--font-primary);
+    font-size: 14px;
 }
 .form_f75fb0 .themedBackground__74017 /* chat bar inner */ {
     background: none;
@@ -473,11 +481,65 @@ i, em, [style*="font-style: italic"], [style*="font-style:italic"] {
     margin-left: calc((var(--custom-guild-list-padding) - 4px) / 2);
 }
 
-/* embeds — soft filled block with an aqua spine (v3: "referenced content" group) */
+/* embeds — soft filled block with a primary-blue spine */
 .embedFull__623de {
     border: none !important;
-    border-left: 2px solid var(--blue-2) !important;
+    border-left: 2px solid var(--accent-2) !important;
     background-color: var(--bg-3);
+}
+
+/* ── Embed internals: the editorial object ────────────────────
+   Same system as the rest of the theme — provider and footer as
+   small mono labels, the title in the display serif, body text
+   quiet Inter. Matched by class prefix. */
+[class*="embedProvider"] {
+    font-family: var(--font-code) !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.12em !important;
+    text-transform: uppercase !important;
+    color: var(--text-5) !important;
+}
+[class*="embedAuthorName"] {
+    font-family: var(--font-display) !important;
+    font-weight: 500 !important;
+    font-size: 13px !important;
+}
+[class*="embedTitle"] {
+    font-family: var(--font-display) !important;
+    font-weight: 500 !important;
+    font-size: 15px !important;
+    letter-spacing: 0.01em !important;
+    line-height: 1.3 !important;
+}
+[class*="embedTitle"] a {
+    color: var(--text-link) !important;
+}
+[class*="embedDescription"] {
+    font-family: var(--font-primary) !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    color: var(--text-3) !important;
+}
+[class*="embedFieldName"] {
+    font-family: var(--font-code) !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.12em !important;
+    text-transform: uppercase !important;
+    color: var(--text-4) !important;
+}
+[class*="embedFieldValue"] {
+    font-family: var(--font-primary) !important;
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+    color: var(--text-3) !important;
+}
+[class*="embedFooterText"] {
+    font-family: var(--font-small) !important;
+    font-size: 10px !important;
+    letter-spacing: 0.04em !important;
+    color: var(--text-5) !important;
 }
 
 /* reactions — soft filled pills, no border */
@@ -758,7 +820,7 @@ body {
     /* text colors */
     --text-0: var(--bg-4); /* text on colored elements */
     --text-1: var(--base05); /* #c5c9c5 - other normally white text */
-    --text-2: var(--base04); /* #DCD7BA - headings and important text */
+    --text-2: color-mix(in oklch, var(--base05), white 10%); /* headings and important text — v3.1: neutral bright, de-sanded from #DCD7BA */
     --text-3: oklch(78% 0 0); /* normal text */
     --text-4: oklch(62% 0 0); /* #939598 - icon buttons and channels */
     --text-5: oklch(45% 0 0); /* muted channels/chats and timestamps */
@@ -773,24 +835,25 @@ body {
     --active-2: oklch(100% 0 0 / 0.24); /* extra state for transparent buttons */
     --message-hover: oklch(0% 0 0 / 0.1); /* messages when hovered */
 
-    /* accent colors (sand base0E — the system's primary, like rofi/console) */
-    --accent-1: var(--purple-1); /* links and other accent text */
-    --accent-2: var(--purple-2); /* small accent elements */
-    --accent-3: var(--purple-3); /* accent buttons */
-    --accent-4: var(--purple-4); /* accent buttons when hovered */
-    --accent-5: var(--purple-5); /* accent buttons when clicked */
+    /* accent colors (blue base09 — the system's primary, matched to the
+       portfolio's Sapphire asterisk) */
+    --accent-1: var(--main-1); /* links and other accent text */
+    --accent-2: var(--main-2); /* small accent elements */
+    --accent-3: var(--main-3); /* accent buttons */
+    --accent-4: var(--main-4); /* accent buttons when hovered */
+    --accent-5: var(--main-5); /* accent buttons when clicked */
     --accent-new: var(--red-2); /* stuff that's normally red like mute/deafen buttons — red, the system's high-status color */
-    /* v3: two-tone fades. mention = sand→orange (alerts-adjacent warm), reply = aqua→teal (referenced content) */
-    --mention: linear-gradient(to right, color-mix(in oklch, var(--accent-2), transparent 82%) 0%, color-mix(in oklch, var(--base0C), transparent 90%) 38%, transparent 82%); /* background of messages that mention you */
-    --mention-hover: linear-gradient(to right, color-mix(in oklch, var(--accent-2), transparent 88%) 0%, color-mix(in oklch, var(--base0C), transparent 93%) 38%, transparent 82%); /* background of messages that mention you when hovered */
-    --reply: linear-gradient(to right, color-mix(in oklch, var(--blue-2), transparent 82%) 0%, color-mix(in oklch, var(--base0F), transparent 90%) 38%, transparent 82%); /* background of messages that reply to you */
-    --reply-hover: linear-gradient(to right, color-mix(in oklch, var(--blue-2), transparent 88%) 0%, color-mix(in oklch, var(--base0F), transparent 93%) 38%, transparent 82%); /* background of messages that reply to you when hovered */
+    /* v3.1: two-tone fades. mention = blue→teal (primary cool), reply = sand→orange (referenced content, warm secondary) */
+    --mention: linear-gradient(to right, color-mix(in oklch, var(--accent-2), transparent 82%) 0%, color-mix(in oklch, var(--base0F), transparent 90%) 38%, transparent 82%); /* background of messages that mention you */
+    --mention-hover: linear-gradient(to right, color-mix(in oklch, var(--accent-2), transparent 88%) 0%, color-mix(in oklch, var(--base0F), transparent 93%) 38%, transparent 82%); /* background of messages that mention you when hovered */
+    --reply: linear-gradient(to right, color-mix(in oklch, var(--purple-2), transparent 82%) 0%, color-mix(in oklch, var(--base0C), transparent 90%) 38%, transparent 82%); /* background of messages that reply to you */
+    --reply-hover: linear-gradient(to right, color-mix(in oklch, var(--purple-2), transparent 88%) 0%, color-mix(in oklch, var(--base0C), transparent 93%) 38%, transparent 82%); /* background of messages that reply to you when hovered */
 
     /* status indicator colors */
     --online: var(--green-2); /* #87a987 */
     --dnd: var(--red-2); /* #c4746e */
-    --idle: var(--yellow-2); /* #8ba4b0 */
-    --streaming: var(--purple-2); /* #c4b28a */
+    --idle: var(--purple-2); /* #c4b28a — sand, the traditional idle yellow (v3.1: freed from the now-primary blue) */
+    --streaming: var(--base0F); /* #949fb5 — teal, nearest to streaming purple */
     --offline: var(--text-4); /* default offline color */
 
     /* border colors — solid base02 hairlines, same as the eww console/rofi */
@@ -823,11 +886,19 @@ body {
     --yellow-4: color-mix(in oklch, var(--yellow-2), black 24%);
     --yellow-5: color-mix(in oklch, var(--yellow-2), black 36%);
 
-    --purple-2: var(--base0E); /* #c4b28a - sand - primary/streaming */
+    --purple-2: var(--base0E); /* #c4b28a - sand - secondary/referenced/streaming */
     --purple-1: color-mix(in oklch, var(--purple-2), white 12%);
     --purple-3: color-mix(in oklch, var(--purple-2), black 12%);
     --purple-4: color-mix(in oklch, var(--purple-2), black 24%);
     --purple-5: color-mix(in oklch, var(--purple-2), black 36%);
+
+    /* v3.1: dedicated primary ramp on Kanagawa blue — the site's Sapphire.
+       (The Discord-slot ramps above keep their names; this one is ours.) */
+    --main-2: var(--base09); /* #8ba4b0 - blue - primary */
+    --main-1: color-mix(in oklch, var(--main-2), white 12%);
+    --main-3: color-mix(in oklch, var(--main-2), black 12%);
+    --main-4: color-mix(in oklch, var(--main-2), black 24%);
+    --main-5: color-mix(in oklch, var(--main-2), black 36%);
 }
 
 @container root style(--colors: on) {
@@ -886,7 +957,7 @@ body {
         --channel-icon: var(--text-4);
         --channel-text-area-placeholder: var(--text-5);
         --channels-default: var(--text-4);
-        --channeltextarea-background: var(--border);
+        --channeltextarea-background: var(--bg-3); /* v3.1: was --border (#282727), a floating gray slab */
         --chat-background: yellow;
         --chat-background-default: var(--bg-3);
         --chat-border: lime;
@@ -1277,7 +1348,7 @@ body {
         --text-feedback-positive: var(--green-1);
         --text-feedback-warning: var(--yellow-1);
         --text-invert: blue;
-        --text-link: var(--accent-1);
+        --text-link: var(--purple-1); /* v3.1: links in sand — the secondary — so the primary blue stays reserved for structure */
         --text-muted: var(--text-5);
         --text-overlay-dark: magenta;
         --text-overlay-light: var(--text-0);
@@ -1395,8 +1466,8 @@ body {
         .mentioned__5126c:before /* mention message left edge */ {
         background-color: var(--accent-2) !important;
     }
-    .replying__5126c:before /* reply message left edge — v3: aqua, referenced content */ {
-        background-color: var(--blue-2) !important;
+    .replying__5126c:before /* reply message left edge — v3.1: sand, referenced content */ {
+        background-color: var(--purple-2) !important;
     }
 
     .badge_c3d04b /* shop "orbs exclusive" badge */ {
@@ -1759,8 +1830,9 @@ body {
 
 /* dms-button.css */
 body {
-    --dms-icon-svg-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='4 7 10 12 4 17'/%3E%3Cline x1='13' y1='17' x2='20' y2='17'/%3E%3C/svg%3E"); /* terminal prompt icon */
-    --dms-icon-svg-size: 85%; /* size of the svg (css mask-size property) */
+    /* v3.1: the icon is the real Fraunces asterisk glyph (see the
+       `custom` block below), not an svg mask — same face as the
+       portfolio hero and the zebar centerpiece */
     --dms-icon-color-before: var(--icon-subtle); /* normal icon color */
     --dms-icon-color-after: var(--white); /* icon color when button is hovered/selected */
     --dms-background-image-url: url(''); /* url of the background image */
@@ -1789,20 +1861,24 @@ body {
         display: none;
     }
     .wrapper__6e9f8[data-list-item-id='guildsnav___home'] > .childWrapper__6e9f8::before {
-        content: '';
-        display: block;
+        content: '*';
         position: absolute;
-        width: 65%;
-        height: 65%;
-        background: var(--dms-icon-color-before);
-        mask-image: var(--dms-icon-svg-url);
-        mask-size: var(--dms-icon-svg-size);
-        mask-position: center;
-        mask-repeat: no-repeat;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Fraunces', Georgia, serif;
+        font-weight: 300;
+        font-size: 32px;
+        line-height: 1;
+        color: var(--dms-icon-color-before);
+        /* serif asterisks hang at the ascender — drop to optical center */
+        transform: translateY(0.16em);
+        transition: color 0.15s ease;
     }
     .wrapper__6e9f8[data-list-item-id='guildsnav___home']:hover > .childWrapper__6e9f8::before,
     .wrapper__6e9f8[data-list-item-id='guildsnav___home'].selected__6e9f8 > .childWrapper__6e9f8::before {
-        background: var(--dms-icon-color-after);
+        color: var(--dms-icon-color-after);
     }
 }
 
@@ -1836,11 +1912,11 @@ body {
 
 /* top-bar.css */
 body {
-    --top-bar-height: 12px;
-    --custom-app-top-bar-height: 12px;
+    --top-bar-height: 0px;
+    --custom-app-top-bar-height: var(--gap);
 }
 .refresh-title-bar-small {
-    --custom-app-top-bar-height: 12px;
+    --custom-app-top-bar-height: var(--gap);
 }
 
 @property --top-bar-button-position {
@@ -2012,14 +2088,60 @@ body {
    Hashed Discord classes; a renamed hash simply no-ops — update it here.
    ═══════════════════════════════════════════════════════════════ */
 
-/* ── Masthead: structural headers get small-caps + tracking ──── */
+/* ── Masthead: mono, mixed case, quiet ────────────────────────
+   v3.1: "Private", not "PRIVATE" — mixed case with gentle tracking,
+   like the zebar's window title. Caps stay reserved for the small
+   category labels below. */
 .name_f37cb1 /* server name */,
 .title_f75fb0 /* channel name in chat header */,
 .title__9293f /* friends / page section title */ {
-    text-transform: uppercase;
-    letter-spacing: 0.09em;
-    font-family: var(--font-small);
-    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0.05em;
+    font-family: var(--font-code);
+    font-weight: 500;
+    font-size: 13px;
+}
+/* the two mastheads wear the primary — like the site's asterisk labels.
+   (!important + descendants: Discord colors an inner span, which was
+   keeping these white) */
+.name_f37cb1,
+.name_f37cb1 *,
+.title_f75fb0,
+.title_f75fb0 * {
+    color: var(--accent-2) !important;
+}
+
+/* the masthead's channel icon becomes the Fraunces # — the same
+   voice as the DM asterisk. (This swaps the icon for every channel
+   type in the chat header; if a voice/DM header ends up with a
+   wrong '#', we scope this tighter.) */
+.title_f75fb0 svg {
+    display: none !important;
+}
+.title_f75fb0 h1 {
+    display: flex;
+    align-items: center;
+}
+.title_f75fb0 h1::before {
+    content: '#';
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 300;
+    font-size: 19px;
+    line-height: 1;
+    color: var(--accent-2);
+    margin-right: 9px;
+    /* serif glyphs ride high against the mono title — optical drop */
+    transform: translateY(1px);
+}
+/* channel list names sit a clear step below the masthead */
+.name__2ea32 {
+    font-size: 12px;
+    font-weight: 400;
+}
+/* channel icons scale down with the names */
+.icon__2ea32 {
+    width: 16px;
+    height: 16px;
 }
 /* keep the channel topic readable — masthead is for the name only */
 .topic_f75fb0 {
@@ -2028,12 +2150,102 @@ body {
     font-family: var(--font-primary);
     font-weight: normal;
 }
-/* extra tracking on Discord's already-uppercase category/section labels */
+/* Category labels are titles too — set in the display serif, the
+   same voice as the usernames, in the primary blue.
+   The :is(h2,h3) line is the structural fallback: category headers
+   are the only heading elements inside the channel list, so this
+   holds even when Discord rotates the class hashes. */
 .eyebrow__9293f,
 .headerText__01b9b,
 .title_d29985,
-.privateChannelsHeaderContainer__3fc6e {
-    letter-spacing: 0.12em !important;
+.privateChannelsHeaderContainer__3fc6e,
+.container__2637a :is(h2, h3),
+.container__2637a :is(h2, h3) * {
+    font-family: var(--font-display) !important;
+    font-size: 14px !important; /* a clear step above the 12px channel names — the Title feel */
+    letter-spacing: 0.01em !important;
+    text-transform: none !important;
+    font-weight: 500 !important;
+    color: var(--accent-2) !important;
+}
+
+/* member list group labels ("Online — 3", role groups) are titles too */
+[class*="membersGroup"] {
+    font-family: var(--font-display) !important;
+    font-size: 12px !important;
+    letter-spacing: 0.01em !important;
+    text-transform: none !important;
+    font-weight: 500 !important;
+    color: var(--accent-2) !important;
+}
+
+/* activity cards: Discord sets game titles in --font-display, which
+   our Fraunces swap bled into — pull them back to the UI face so only
+   names carry the serif */
+.container_c8ffbb [class*="activity" i] {
+    --font-display: var(--font-primary);
+}
+
+/* ── Names: one voice, everywhere ─────────────────────────────
+   The direction: every person's name is set in the display serif —
+   chat bylines, the member list, the DM list, your own name in the
+   bottom-left panel. Channels and UI stay Inter; labels stay mono. */
+[class*="username" i],
+[class*="nameTag"],
+.member_c8ffbb [class*="name"],
+.interactive__972a0 [class*="name"],
+/* bottom-left user panel — cast a wider net; its name element has
+   shifted classes across builds */
+.panels__5e434 [class*="nameTag"],
+.panels__5e434 [class*="panelTitle"],
+.panels__5e434 [class*="title"] {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+/* chat bylines wear the primary blue — uniformly. Role colors are
+   overridden on purpose: one voice, one color, like the rest of the
+   system. (Drop the !important here to let role colors back in.) */
+.cozy_c19a55 [class*="username"],
+.compact_c19a55 [class*="username"] {
+    color: var(--accent-2) !important;
+}
+/* member list names in the primary text tone — no role colors, but
+   not the washed-out list gray either */
+.member_c8ffbb [class*="username"],
+.member_c8ffbb [class*="name"] {
+    color: var(--text-1) !important;
+}
+/* your own name in the bottom-left panel — serif and primary */
+.panels__5e434 [class*="nameTag"],
+.panels__5e434 [class*="panelTitle"],
+.panels__5e434 [class*="title"],
+.panels__5e434 [class*="username" i] {
+    font-family: var(--font-display) !important;
+    font-weight: 500 !important;
+    color: var(--accent-2) !important;
+}
+
+/* ── Message body: one clear step below the byline ────────────
+   14px against the 16px serif byline — the size contrast is what
+   makes the byline read as a byline. */
+[class*="messageContent"] {
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* ── Markdown headings: keep the face, tune the colors ────────
+   #  title    → primary blue
+   ## subtitle → sand, the secondary — distinguishable at a glance
+   ### section → bright text, quietest of the three */
+[class*="markup"] h1 {
+    color: var(--accent-2);
+}
+[class*="markup"] h2 {
+    color: var(--purple-2);
+}
+[class*="markup"] h3 {
+    color: var(--text-2);
 }
 
 /* ── Quieted metadata: timestamps recede behind the content ──── */
@@ -2058,4 +2270,207 @@ body {
 /* ── Flatten the nameplate gradient to a solid surface ────────── */
 .container_df39b2 /* nameplate */ {
     background: var(--bg-3) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   image-grade.css — fold avatars + server icons into the palette
+   ───────────────────────────────────────────────────────────────
+   Profile pictures and server/guild icons are otherwise the only
+   full-saturation elements in the UI, so they pop out of the warm,
+   muted Kanagawa Dragon grade. This pushes them toward the palette
+   (heavy desaturation + warm/sand cast) so they read as native, and
+   restores full original color on hover. Inline chat images, embeds,
+   emoji and stickers are deliberately left untouched.
+
+   Toggle off by setting --custom-image-grade: off (see :root/body).
+   Tune the look via the --image-grade* variables below.
+   ═══════════════════════════════════════════════════════════════ */
+
+@property --custom-image-grade {
+    syntax: 'off | on';
+    inherits: false;
+    initial-value: on;
+}
+
+body {
+    /* one place to tune the look. sepia + hue-rotate land the image on
+     * the warm sand tone (~--base0E #c4b28a) — the "faint sand cast" —
+     * baked straight into the pixels so it survives Discord's avatar
+     * mask/status-notch and reverts cleanly on hover. */
+    /* v3.1: eased — half-saturation read as lifeless; keep the fold
+       into the palette but let more of the original color through */
+    --image-grade: saturate(0.72) contrast(0.95) brightness(0.97)
+                   sepia(0.15) hue-rotate(-8deg);
+    --image-grade-tint: var(--base0E);   /* sand #c4b28a — used by the optional overlay */
+    --image-grade-tint-strength: 0.12;   /* faint */
+    --image-grade-transition: 0.2s ease;
+}
+
+@container body style(--custom-image-grade: on) {
+    /* avatars — matched structurally, NOT by hash. Discord rotates its
+     * per-element class hashes between builds; when one is renamed the rule
+     * silently no-ops (which is exactly why the chat/sidebar profile pics
+     * stopped being graded). Discord's avatar <img>s and their wrappers
+     * always carry a class containing "avatar", so we key off that and stay
+     * correct across builds.
+     *   server/guild icons keep using the stable server-list container
+     *   (its Home/DMs button + folder chrome are SVG/mask, not <img>). */
+    img[class*="avatar" i],
+    [class*="avatar" i] img,
+    .guilds__5e434 img {
+        filter: var(--image-grade);
+        transition: filter var(--image-grade-transition);
+    }
+
+    /* hover restores the full original color */
+    img[class*="avatar" i]:hover,
+    [class*="avatar" i] img:hover,
+    .guilds__5e434 img:hover {
+        filter: none;
+    }
+
+    /* OPTIONAL stronger sand cast — uncomment to add a soft-light sand
+     * overlay on the avatar wrappers. Note: pseudo-element overlays can
+     * square off the avatar status-notch cutout, hence off by default.
+     *
+     * [class*="avatar" i]:has(> img)::after {
+     *     content: '';
+     *     position: absolute;
+     *     inset: 0;
+     *     background: var(--image-grade-tint);
+     *     opacity: var(--image-grade-tint-strength);
+     *     mix-blend-mode: soft-light;
+     *     pointer-events: none;
+     *     border-radius: inherit;
+     * }
+     */
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   audio-player.css — v3.1: editorial minimal audio strip
+   ───────────────────────────────────────────────────────────────
+   Audio attachments restyled as a quiet editorial object: flat
+   surface, hairline border, the filename set as a mono label-caps
+   line, tabular timecodes, and a 2px hairline seek bar that fills
+   in the primary blue. Matched by semantic class *prefix* (not
+   exact hash) so it survives Discord's hash rotations. The seek-bar
+   rules are shared with the inline video player on purpose.
+   ═══════════════════════════════════════════════════════════════ */
+
+[class*="wrapperAudio"] {
+    background-color: var(--bg-3) !important;
+    border: var(--border-thickness) solid var(--border-subtle) !important;
+    border-radius: var(--radius-md) !important;
+}
+
+/* filename — it's the title, so it gets the display serif */
+[class*="wrapperAudio"] [class*="metadataName"] {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* no file-type icon — the title carries the object */
+[class*="wrapperAudio"] [class*="metadataIcon"],
+[class*="wrapperAudio"] [class*="audioIcon"] {
+    display: none;
+}
+
+/* file size — recedes fully */
+[class*="wrapperAudio"] [class*="metadataSize"] {
+    font-family: var(--font-small);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    color: var(--text-5);
+}
+
+/* timecodes — tabular, quiet, one tone */
+[class*="wrapperAudio"] [class*="durationTime"] {
+    font-family: var(--font-small);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--text-5) !important;
+}
+
+/* controls — muted at rest, primary on hover */
+[class*="wrapperAudio"] [class*="controlIcon"] {
+    color: var(--text-4);
+    transition: color 0.15s ease;
+}
+[class*="wrapperAudio"] [class*="controlIcon"]:hover {
+    color: var(--accent-2);
+}
+
+/* seek bar — a 2px hairline; played portion fills in the primary.
+   (shared with video seek bars — same mediaBar internals) */
+[class*="mediaBarInteraction"] [class*="mediaBarWrapper"] {
+    height: 2px !important;
+    border-radius: 0 !important;
+    background-color: var(--bg-1);
+}
+[class*="mediaBarInteraction"] [class*="buffer"] {
+    background-color: var(--bg-2) !important;
+    border-radius: 0 !important;
+}
+[class*="mediaBarInteraction"] [class*="mediaBarProgress"] {
+    background-color: var(--accent-2) !important;
+    border-radius: 0 !important;
+}
+/* grabber — a small square nub in the foreground tone */
+[class*="mediaBarInteraction"] [class*="mediaBarGrabber"] {
+    background-color: var(--text-1) !important;
+    border: none !important;
+    border-radius: 2px !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   voice-call.css — v3.1: the call folds into the panel system
+   ═══════════════════════════════════════════════════════════════ */
+
+/* bottom-left connection status — a quiet mono status line, not a
+   headline. Discord sets it at display scale; pull it down to the
+   label register. */
+.panels__5e434 [class*="rtcConnectionStatus"],
+.panels__5e434 [class*="rtcConnectionStatus"] * {
+    font-family: var(--font-code) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.05em !important;
+}
+/* the "channel / server" line under it, and the user-panel status
+   line — small mono metadata */
+.panels__5e434 [class*="subtext"] {
+    font-family: var(--font-code) !important;
+    font-size: 10px !important;
+    letter-spacing: 0.05em !important;
+    color: var(--text-5) !important;
+}
+
+/* the call stage — no more void-black backdrop; same surface
+   language as every other panel. Matched by class *prefix*: the
+   _cb9592 hash rotated out of this build. */
+[class*="callContainer"],
+[class*="callContainer"] [class*="videoGrid"],
+[class*="callContainer"] [class*="scroller"] {
+    background-color: var(--bg-4) !important;
+}
+/* participant tiles — Discord paints them with the user's profile
+   color inline; flatten to a quiet surface with a hairline */
+[class*="callContainer"] [class*="tile"] {
+    background-color: var(--bg-3) !important;
+    border: var(--border-thickness) solid var(--border-subtle) !important;
+    border-radius: var(--radius-md) !important;
+}
+/* the name overlay on each tile — mono label */
+[class*="callContainer"] [class*="overlayTitle"] {
+    font-family: var(--font-code) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.05em !important;
 }

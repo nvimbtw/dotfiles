@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+"$ROOT/thunar/apply"
+# Hyprland currently exports a pinned Adwaita-dark GTK_THEME. Let our private
+# settings supply the theme instead, including live light/dark changes.
+unset GTK_THEME
+export DCONF_PROFILE="$ROOT/thunar/dconf-profile"
+export XDG_DATA_DIRS="$ROOT/out/light/thunar/share:$ROOT/out/dark/thunar/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec /usr/bin/Thunar "$@"

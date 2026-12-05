@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Hypridle exposes the compositor's actual lock state over ScreenSaver D-Bus.
+# Check at expiry as well as canceling on unlock, to cover a queued timer job.
+set -euo pipefail
+state="$(busctl --user --timeout=3 call org.freedesktop.ScreenSaver \
+    /org/freedesktop/ScreenSaver org.freedesktop.ScreenSaver GetActive)" || exit 0
+[[ "$state" == "b true" ]] || exit 0
+exec systemctl suspend

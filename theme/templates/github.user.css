@@ -1,0 +1,70 @@
+/* ==UserStyle==
+@name           Marble — GitHub
+@namespace      marble.github
+@version        1.0.0
+@description    Marble paper and stone for GitHub, following the desktop's light/dark preference.
+@author         Marble
+@license        MIT
+@preprocessor   default
+==/UserStyle== */
+
+@-moz-document domain("github.com"), domain("gist.github.com") {
+    /* @marble:palettes */
+
+    :root, [data-color-mode] {
+        /* @marble:tokens */
+
+        --fontStack-system: "Inter", "Mona Sans VF", system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif !important;
+        --fontStack-sansSerif: var(--fontStack-system) !important;
+        --fontStack-sansSerifDisplay: var(--fontStack-system) !important;
+        --fontStack-monospace: "MonaspiceNe Nerd Font", ui-monospace, monospace !important;
+        color-scheme: var(--m-scheme) !important;
+        accent-color: var(--m-primary);
+        scrollbar-color: var(--m-edge-strong) var(--m-surface);
+    }
+
+    body {
+        background-color: var(--m-surface) !important;
+        color: var(--m-fg) !important;
+        font-family: var(--fontStack-system) !important;
+    }
+
+    h1, h2, .vcard-fullname {
+        font-family: "Fraunces", Georgia, serif !important;
+        font-weight: 500;
+    }
+
+    .markdown-body {
+        color: var(--m-fg) !important;
+        background-color: transparent !important;
+    }
+    .markdown-body a { color: var(--m-primary) !important; }
+    .markdown-body blockquote { color: var(--m-fg-dim) !important; border-color: var(--m-yellow) !important; }
+    .markdown-body hr { background-color: var(--m-edge-dim) !important; border-color: var(--m-edge-dim) !important; }
+
+    /* Turbo and the older PJAX navigation loader use a stock blue. */
+    .turbo-progress-bar, .progress-pjax-loader > .progress-pjax-loader-bar,
+    .pjax-loader-bar .progress {
+        background-color: var(--m-primary) !important;
+        box-shadow: none !important;
+    }
+
+    pre, code, kbd, samp, .blob-code, .blob-num {
+        font-family: var(--fontStack-monospace) !important;
+    }
+    .markdown-body pre, .markdown-body .highlight pre {
+        background-color: var(--m-surface-dim) !important;
+        color: var(--m-fg) !important;
+        border: 1px solid var(--m-edge-dim);
+    }
+    .markdown-body :not(pre) > code {
+        background-color: var(--m-surface-shade) !important;
+        color: var(--m-clay) !important;
+    }
+    .markdown-body pre code { background-color: transparent !important; color: var(--m-fg) !important; }
+
+    ::selection { background-color: var(--m-slate) !important; color: var(--m-fg) !important; }
+    :focus-visible { outline-color: var(--m-primary) !important; }
+    textarea, [contenteditable="true"] { caret-color: var(--m-primary); }
+    input::placeholder, textarea::placeholder { color: var(--m-muted) !important; opacity: 1; }
+}

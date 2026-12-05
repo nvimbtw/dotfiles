@@ -1,0 +1,22 @@
+{
+  "lock-left": {
+    "frames": 19,
+    "width": 300,
+    "height": 640
+  },
+  "lock-right": {
+    "frames": 17,
+    "width": 300,
+    "height": 640
+  },
+  "sprig": {
+    "frames": 17,
+    "width": 160,
+    "height": 260
+  },
+  "blossom": {
+    "frames": 14,
+    "width": 48,
+    "height": 48
+  }
+}

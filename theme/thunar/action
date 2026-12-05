@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Field codes are passed as separate arguments by Thunar; never eval a filename.
+set -euo pipefail
+mode="${1:?action required}"
+shift
+target="${1:-$HOME}"
+if [[ -d "$target" ]]; then directory="$target"; else directory="$(dirname -- "$target")"; fi
+unset DCONF_PROFILE
+case "$mode" in
+    terminal) exec ghostty --working-directory="$directory" ;;
+    nvim) exec ghostty --working-directory="$directory" -e nvim -- "$@" ;;
+    *) exit 2 ;;
+esac

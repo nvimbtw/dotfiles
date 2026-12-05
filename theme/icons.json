@@ -1,0 +1,227 @@
+{
+  "//": [
+    "Discord's icons, replaced with Lucide (vendor/lucide, ISC, v1.34.0).",
+    "",
+    "Discord draws every icon as an inline <svg> with a <path d=\"…\"> that CSS",
+    "cannot reach into — there is no way to say 'use a different path'. So the",
+    "swap is done with a mask: the <svg> element keeps the size and position",
+    "Discord gave it, its own children are hidden, the Lucide glyph becomes a",
+    "mask-image on it, and the box is filled with currentColor. That last part",
+    "is what makes this worth doing rather than pasting coloured SVGs in — the",
+    "icons still inherit hover, active, muted and the mode switch for free.",
+    "",
+    "Lucide is a STROKE set and Discord's is a FILL set, so this is a real",
+    "change in weight, not a like-for-like substitution. That is the point, but",
+    "it is also why `stroke` below is 2.25 rather than Lucide's own 2: these",
+    "render at 16–24px, where hairlines thin out against a translucent ground.",
+    "",
+    "MATCHING. `match` is a plain CSS selector for the <svg> to replace, and",
+    "nearly all of them key off aria-label, which is stable across Discord's",
+    "class re-hashing in a way nothing else in this file is. The cost is that",
+    "aria-label is LOCALISED: on a non-English client every one of these stops",
+    "matching and Discord's own icon shows through. That is the failure mode to",
+    "remember, and it is a soft one — a missed icon is the old icon, never a",
+    "hole.",
+    "",
+    "Two entries do not follow the pattern, and both say why inline. Adding an",
+    "icon is one line here plus one file in vendor/lucide."
+  ],
+
+  "stroke": 2.25,
+
+  "icons": [
+    { "//": "── chat header ──" },
+    { "icon": "phone",          "match": "[aria-label=\"Start Voice Call\"] > svg" },
+    { "icon": "video",          "match": "[aria-label=\"Start Video Call\"] > svg" },
+    {
+      "//": "the pin carries an unread badge: the OUTER svg is a mask wrapper that punches the dot out, so the inner one is the icon. Masking the outer would take the dot with it.",
+      "icon": "pin",
+      "match": "[aria-label=\"Pinned Messages\"] foreignObject > svg"
+    },
+    { "icon": "user-plus",      "match": "[aria-label=\"Add to DM\"] > svg" },
+    { "icon": "user-plus",      "match": "[aria-label=\"Add Friends to DM\"] > svg" },
+    { "icon": "panel-right",    "match": "[aria-label=\"Hide User Profile\"] > svg" },
+    { "icon": "panel-right",    "match": "[aria-label=\"Show User Profile\"] > svg" },
+    { "icon": "messages-square", "match": "[aria-label=\"Threads\"] > svg" },
+    { "icon": "bell",           "match": "[aria-label=\"Notification Settings\"] > svg" },
+    { "icon": "users",          "match": "[aria-label=\"Show Member List\"] > svg" },
+    { "icon": "users",          "match": "[aria-label=\"Hide Member List\"] > svg" },
+    {
+      "//": "the search field labels its own svg rather than a wrapper",
+      "icon": "search",
+      "match": "svg[aria-label=\"Search\"]"
+    },
+    { "icon": "x",              "match": "svg[aria-label=\"Clear\"]" },
+
+    { "//": "── the chatbar ── (these wrap their svg in a Lottie player, hence the descendant match)" },
+    { "icon": "circle-plus",    "match": "[aria-label=\"More message options\"] svg" },
+    { "icon": "film",           "match": "[aria-label=\"Open GIF picker\"] svg" },
+    { "icon": "sticker",        "match": "[aria-label=\"Open sticker picker\"] svg" },
+    {
+      "//": "the emoji button is a sprite-sheet div, not an svg — mask the sprite box itself",
+      "icon": "smile",
+      "match": "[aria-label=\"Add Emoji\"] > [class*=\"spriteContainer\"]"
+    },
+    { "icon": "layout-grid",    "match": "[aria-label=\"Apps\"] svg" },
+
+    { "//": "── the message hover bar ──" },
+    { "icon": "smile-plus",     "match": "[aria-label=\"Add Reaction\"] > svg" },
+    { "icon": "reply",          "match": "[aria-label=\"Reply\"] > svg" },
+    { "icon": "forward",        "match": "[aria-label=\"Forward\"] > svg" },
+    { "icon": "pencil",         "match": "[aria-label=\"Edit\"] > svg" },
+    { "icon": "ellipsis",       "match": "[aria-label=\"More\"] > svg" },
+
+    {
+      "//": "── the user panel ── these wrap their svg two or three deep, and the label is the ACTION ('Mute' whether or not you are muted), so the state comes off aria-checked instead"
+    },
+    { "icon": "mic",            "match": "[aria-label=\"Mute\"][aria-checked=\"false\"] svg" },
+    { "icon": "mic-off",        "match": "[aria-label=\"Mute\"][aria-checked=\"true\"] svg" },
+    { "icon": "headphones",     "match": "[aria-label=\"Deafen\"][aria-checked=\"false\"] svg" },
+    { "icon": "headphone-off",  "match": "[aria-label=\"Deafen\"][aria-checked=\"true\"] svg" },
+    { "icon": "settings",       "match": "[aria-label=\"User Settings\"] svg" },
+    { "icon": "chevron-down",   "match": "[aria-label=\"Input Options\"] svg" },
+    { "icon": "chevron-down",   "match": "[aria-label=\"Output Options\"] svg" },
+
+    { "//": "── the rails ──" },
+    { "icon": "plus",           "match": "[aria-label=\"Add a Server\"] > svg" },
+    { "icon": "compass",        "match": "[aria-label=\"Discover\"] > svg" },
+    { "icon": "square-pen",     "match": "[aria-label=\"Create Message\"] > svg" },
+
+    {
+      "//": "── the channel list ── Discord gives every channel type the same class and tells them apart only in the link's accessible name: 'info (text channel)', '⪦-voice (voice channel), Private Channel (locked)'. Substring matching on that is the only handle there is, and it is a good one. Scoped to the icon container because the hover actions (invite, edit) are svgs inside the same link."
+    },
+    { "icon": "hash",           "match": "a[aria-label*=\"(text channel)\"] [class*=\"iconContainer__2ea32\"] > svg" },
+    { "icon": "volume-2",       "match": "a[aria-label*=\"(voice channel)\"] [class*=\"iconContainer__2ea32\"] > svg" },
+    { "icon": "megaphone",      "match": "a[aria-label*=\"(announcement channel)\"] [class*=\"iconContainer__2ea32\"] > svg" },
+    { "icon": "messages-square", "match": "a[aria-label*=\"(forum channel)\"] [class*=\"iconContainer__2ea32\"] > svg" },
+    { "icon": "radio",          "match": "a[aria-label*=\"(stage channel)\"] [class*=\"iconContainer__2ea32\"] > svg" },
+    {
+      "//": "Discord draws a locked text channel as a # with a padlock welded on. A mask is one glyph, so it has to be one or the other, and on these servers nearly every channel is locked — a wall of identical hashes would say less than the padlock does. Voice keeps its speaker either way: a padlock there would be noise next to an icon that already reads as 'voice'. Delete this entry to give locked text channels the plain hash.",
+      "icon": "lock",
+      "match": "a[aria-label*=\"(text channel)\"][aria-label*=\"(locked)\"] [class*=\"iconContainer__2ea32\"] > svg"
+    },
+    { "icon": "chevron-down",   "match": "svg[aria-label$=\"(category)\"]" },
+    { "icon": "plus",           "match": "svg[aria-label=\"Create Channel\"]" },
+    { "icon": "user-plus",      "match": "[aria-label=\"Invite to Server\"] svg" },
+
+    {
+      "//": "── the + menu on the chatbar ── keyed off Discord's own element ids, which beats aria-label here: an id is not translated"
+    },
+    { "icon": "file-up",        "match": "#channel-attach-upload-file svg" },
+    { "icon": "messages-square", "match": "#channel-attach-THREAD svg" },
+    { "icon": "chart-bar",      "match": "#channel-attach-poll svg" },
+    { "icon": "layout-grid",    "match": "#channel-attach-SLASH_COMMAND svg" },
+
+    { "//": "── quick switcher rows ──" },
+    { "icon": "hash",           "match": "[aria-label=\"Text Channel\"] > svg" },
+    { "icon": "messages-square", "match": "[aria-label=\"Thread\"] > svg" },
+    { "icon": "volume-2",       "match": "[aria-label=\"Voice Channel\"] > svg" },
+
+    {
+      "//": "── the friends page ── the masthead icon is an iconWrapper that is not a button. channelIcon has to be excluded by hand: a voice channel header uses the same non-clickable wrapper, and without the :not() it took the Friends glyph."
+    },
+    { "icon": "users",          "match": "[class*=\"iconWrapper__9293f\"]:not([class*=\"clickable\"]):not([class*=\"channelIcon\"]) > svg" },
+    { "icon": "users",          "match": "[aria-label=\"New Group DM\"] > svg" },
+    { "icon": "message-circle", "match": "[aria-label=\"Message\"] > svg" },
+    {
+      "//": "Discord's generic search-field icon — one rule covers the friends search and every other field that uses it",
+      "icon": "search",
+      "match": "[class*=\"icon__75098\"] > svg"
+    },
+
+    {
+      "//": "── the call ── the control bar and the Voice Connected panel share their labels, so one entry does both. Labels are the ACTION here too: 'Turn On Camera' is what you see while the camera is OFF."
+    },
+    { "icon": "message-square", "match": "[aria-label=\"Show Chat\"] svg" },
+    { "icon": "message-square", "match": "[aria-label=\"Hide Chat\"] svg" },
+    { "icon": "user-plus",      "match": "[aria-label=\"Invite\"] svg" },
+    { "icon": "mic",            "match": "[aria-label=\"Mute\"] svg" },
+    { "icon": "mic-off",        "match": "[aria-label=\"Unmute\"] svg" },
+    { "icon": "chevron-down",   "match": "[aria-label=\"More Microphone Options\"] svg" },
+    { "icon": "chevron-down",   "match": "[aria-label=\"More Camera Options\"] svg" },
+    { "icon": "video-off",      "match": "[aria-label=\"Turn On Camera\"] svg" },
+    { "icon": "video",          "match": "[aria-label=\"Turn Off Camera\"] svg" },
+    { "icon": "screen-share",   "match": "[aria-label=\"Share Your Screen\"] svg" },
+    { "icon": "screen-share-off", "match": "[aria-label=\"Stop Streaming\"] svg" },
+    { "icon": "gamepad-2",      "match": "[aria-label=\"Start An Activity\"] svg" },
+    { "icon": "music",          "match": "[aria-label^=\"Soundboard\"] svg" },
+    { "icon": "audio-waveform", "match": "[aria-label^=\"Noise Suppression\"] svg" },
+    { "icon": "ellipsis",       "match": "[aria-label=\"More Options\"] svg" },
+    { "icon": "phone-off",      "match": "[aria-label=\"Disconnect\"] svg" },
+    { "icon": "external-link",  "match": "[aria-label=\"Pop Out\"] svg" },
+    { "icon": "maximize",       "match": "[aria-label=\"Full Screen\"] svg" },
+
+    { "//": "── a voice channel's row in the channel list ──" },
+    { "icon": "message-square", "match": "[aria-label=\"Open Chat\"] svg" },
+    { "icon": "user-plus",      "match": "[aria-label=\"Invite to Voice\"] svg" },
+    { "icon": "settings",       "match": "[aria-label=\"Edit Channel\"] svg" },
+    { "icon": "pencil",         "match": "[class*=\"pencilIcon__5cda9\"]" },
+
+    {
+      "//": "── the activity badges on the server rail ── one class for two meanings again, and the only marker Discord offers is isCurrentUserConnected: the server YOU are in voice in. What is left is, in practice, the someone-is-streaming badge — a monitor in Discord's own set — so it is mapped as one. If a plain voice badge ever turns up on a server you are not connected to, it will wear the screen icon."
+    },
+    { "icon": "volume-2",       "match": "[class*=\"guilds__5e434\"] [class*=\"iconBadge__650eb\"][class*=\"isCurrentUserConnected\"] svg" },
+    { "icon": "screen-share",   "match": "[class*=\"guilds__5e434\"] [class*=\"iconBadge__650eb\"]:not([class*=\"isCurrentUserConnected\"]) svg" },
+
+    {
+      "//": "── the four buttons under Voice Connected ── the only ones in the client with no aria-label at all: the text lives in a hidden span they point at with aria-describedby, which CSS cannot follow. So these go by position, which is safe as long as Discord keeps the order (camera, screen, activity) — soundboard is not a <button> and does not count. aria-pressed carries the on/off state, same idea as the mute button."
+    },
+    { "icon": "video-off",      "match": "[class*=\"actionButtons_e131a9\"] > button[aria-pressed=\"false\"]:nth-of-type(1) svg" },
+    { "icon": "video",          "match": "[class*=\"actionButtons_e131a9\"] > button[aria-pressed=\"true\"]:nth-of-type(1) svg" },
+    { "icon": "screen-share",   "match": "[class*=\"actionButtons_e131a9\"] > button[aria-pressed=\"false\"]:nth-of-type(2) svg" },
+    { "icon": "screen-share-off", "match": "[class*=\"actionButtons_e131a9\"] > button[aria-pressed=\"true\"]:nth-of-type(2) svg" },
+    { "icon": "gamepad-2",      "match": "[class*=\"actionButtons_e131a9\"] > button:nth-of-type(3) svg" },
+
+    {
+      "//": "── the server dropdown ── every row carries a guild-header-popout-* id, so this whole menu goes by id: not translated, not re-hashed. Copy Server ID has the guild's own id glued on the end, hence the prefix match."
+    },
+    { "icon": "gem",            "match": "#guild-header-popout-premium-subscribe svg" },
+    { "icon": "user-plus",      "match": "#guild-header-popout-invite-people svg" },
+    { "icon": "settings",       "match": "#guild-header-popout-settings svg" },
+    { "icon": "circle-plus",    "match": "#guild-header-popout-create-channel svg" },
+    { "icon": "folder-plus",    "match": "#guild-header-popout-create-category svg" },
+    { "icon": "calendar-plus",  "match": "#guild-header-popout-create-event svg" },
+    { "icon": "layout-grid",    "match": "#guild-header-popout-application-directory svg" },
+    { "icon": "bell",           "match": "#guild-header-popout-notifications svg" },
+    { "icon": "shield",         "match": "#guild-header-popout-privacy svg" },
+    { "icon": "pencil",         "match": "#guild-header-popout-change-nickname svg" },
+    { "icon": "eye-off",        "match": "#guild-header-popout-hide-muted-channels svg" },
+    { "icon": "copy",           "match": "[id^=\"guild-header-popout-devmode-copy-id\"] svg" },
+
+    {
+      "//": "── attachments ── the buttons that ride on an image: on a sent message (Modify / Remove Message Attachment) and on one you are still composing (Spoiler / Modify / Remove)"
+    },
+    { "icon": "pencil",         "match": "[aria-label=\"Modify Attachment\"] svg" },
+    { "icon": "trash-2",        "match": "[aria-label=\"Remove Message Attachment\"] svg" },
+    { "icon": "trash-2",        "match": "[aria-label=\"Remove Attachment\"] svg" },
+    { "icon": "eye",            "match": "[aria-label=\"Spoiler Attachment\"] svg" },
+
+    { "//": "── the image viewer ──" },
+    { "icon": "zoom-in",        "match": "[aria-label=\"Zoom In\"] svg" },
+    { "icon": "zoom-out",       "match": "[aria-label=\"Zoom Out\"] svg" },
+    { "icon": "external-link",  "match": "[aria-label=\"Open in Browser\"] svg" },
+    { "icon": "x",              "match": "[aria-label=\"Close\"] svg" },
+    { "icon": "arrow-left",     "match": "[aria-label=\"Previous\"] svg" },
+    { "icon": "arrow-right",    "match": "[aria-label=\"Next\"] svg" },
+
+    {
+      "//": "── right-clicking a message ── ids again (message-*), same as the server dropdown. The quick-reaction row at the top is real emoji, not icons, and is left alone."
+    },
+    { "icon": "smile-plus",     "match": "#message-add-reaction svg" },
+    { "icon": "reply",          "match": "#message-reply svg" },
+    { "icon": "forward",        "match": "#message-forward svg" },
+    { "icon": "copy",           "match": "#message-copy-text svg" },
+    { "icon": "pin",            "match": "#message-pin svg" },
+    { "icon": "layout-grid",    "match": "#message-apps svg" },
+    { "icon": "mail",           "match": "#message-mark-unread svg" },
+    { "icon": "link",           "match": "#message-copy-link svg" },
+    { "icon": "speech",         "match": "#message-tts svg" },
+    { "icon": "flag",           "match": "#message-report svg" },
+    { "icon": "copy",           "match": "[id^=\"message-devmode-copy-id\"] svg" },
+    {
+      "//": "the submenu arrow on rows that open one (Add Reaction, Apps) — one class, every context menu in the client",
+      "icon": "chevron-right",
+      "match": "svg[class*=\"caret_c1e9c4\"]"
+    }
+  ]
+}

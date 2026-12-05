@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# marble-menu — a `rofi -dmenu` stand-in that asks on the Marble island.
+#
+#   printf 'a\nb\n' | marble-menu -p "Pick" [-password] [-display-columns N]
+#                                 [-theme-str 'entry { placeholder: "…"; }']
+#
+# Prints the chosen line (or the typed text) and exits 0; exits 1 when
+# dismissed, like rofi. Other rofi flags are accepted and ignored. If the
+# shell is not running it falls back to rofi itself, so scripts keep working.
+set -u
+orig=("$@")
+prompt="" placeholder="" password=false columns=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -p) prompt=${2:-}; shift ;;
+        -password) password=true ;;
+        -display-columns) columns=${2:-}; shift ;;
+        -theme-str)
+            ph=$(printf '%s' "${2:-}" | sed -n 's/.*placeholder: *"\([^"]*\)".*/\1/p')
+            [ -n "$ph" ] && placeholder=$ph
+            shift ;;
+        -mesg|-a|-u|-selected-row|-format|-l|-lines|-theme|-kb-*) shift ;;
+        *) ;;
+    esac
+    shift
+done
+
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/marble-menu.XXXXXX") || exit 1
+trap 'rm -rf "$dir"' EXIT
+if [ -t 0 ]; then : > "$dir/items"; else cat > "$dir/items"; fi
+mkfifo "$dir/out"
+
+python3 -I - "$dir" "$prompt" "$placeholder" "$password" "$columns" <<'PY'
+import json, sys
+d, prompt, placeholder, password, columns = sys.argv[1:6]
+json.dump({"prompt": prompt, "placeholder": placeholder, "password": password == "true",
+           "columns": columns, "items": d + "/items", "fifo": d + "/out"},
+          open(d + "/spec.json", "w"))
+PY
+
+# Hand it to the shell; retry briefly if it is mid-reload.
+opened=false
+for _ in 1 2 3 4 5; do
+    qs ipc call picker open "$dir/spec.json" >/dev/null 2>&1 &&
+        qs ipc call picker state 2>/dev/null | grep -qF "$dir/out" && { opened=true; break; }
+    sleep 0.3
+done
+if ! $opened; then
+    command -v rofi >/dev/null && exec rofi -dmenu "${orig[@]}" < "$dir/items"
+    exit 1
+fi
+
+# Wait for the answer (two lines: status, text). Held open read-write so the
+# shell's write never blocks; every 2s, make sure the shell still holds our
+# request — a reload or crash drops it, and then we stop waiting.
+exec 3<>"$dir/out"
+while :; do
+    if IFS= read -r -t 2 -u 3 status; then
+        IFS= read -r -t 2 -u 3 result
+        break
+    fi
+    qs ipc call picker state 2>/dev/null | grep -qF "$dir/out" || exit 1
+done
+[ "$status" = "0" ] || exit 1
+printf '%s\n' "$result"

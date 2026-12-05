@@ -9,7 +9,25 @@ hl.workspace_rule({ workspace = 8, monitor = "HDMI-A-1", persistent = false })
 hl.workspace_rule({ workspace = 9, monitor = "HDMI-A-1", persistent = false })
 hl.workspace_rule({ workspace = 10, monitor = "HDMI-A-1", persistent = false })
 
+-- Discord. The window is transparent (Vencord's `transparent`, in
+-- vesktop/settings/settings.json) and its panels are painted at the glass
+-- alphas, so it needs no rule to be blurred: a WINDOW is blurred behind its
+-- translucent pixels by default. Only layers have to be named — which is the
+-- whole reason the block below exists and this line does not.
 hl.window_rule({
     match = { class = "vesktop" },
     workspace = "5 silent",
 })
+
+-- ── The shell's surfaces ─────────────────────────────────────────────────
+-- Quickshell (bar, island, tray) animates itself — springs, page slides,
+-- stepped flora — so the compositor keeps its hands off: no fade or popin
+-- on top, which would blur every one of those into mush. The rice is
+-- opaque now, so nothing is blurred either.
+for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray" }) do
+    hl.layer_rule({
+        name    = ns .. "-still",
+        match   = { namespace = "^" .. ns .. "$" },
+        no_anim = true,
+    })
+end

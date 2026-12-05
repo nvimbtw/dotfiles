@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Keep Marble GTK settings local to this browser, including desktop launches.
+set -euo pipefail
+ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+"$ROOT/chromium/apply"
+unset GTK_THEME
+export DCONF_PROFILE="$ROOT/chromium/dconf-profile"
+export XDG_DATA_DIRS="$ROOT/out/light/chromium/share:$ROOT/out/dark/chromium/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec /usr/bin/chromium --gtk-version=3 --ozone-platform=wayland "$@"

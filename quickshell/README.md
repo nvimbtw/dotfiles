@@ -1,0 +1,130 @@
+# Marble shell (Quickshell)
+
+The bar, the island, notifications, the finder and the lock — one Quickshell
+config, replacing eww, swaync, rofi and hyprlock. Dark only, opaque, Marble
+colours read live from `~/.config/theme/out/dark/colors.json`.
+
+```
+qs -d --no-duplicate          start (Hyprland autostart does this)
+qs kill; qs -d --no-duplicate restart                       ALT+R
+qs log                        the running instance's log
+```
+
+Hot reload is off (`settings.watchFiles: false` in shell.qml): a reload can
+leave notifications deaf, or hang a restart. After edits, ALT+R.
+
+## The pieces
+
+| | file | |
+|---|---|---|
+| **bar** | `bar/Bar.qml` | folio (`II · V`, Fraunces italic), date · time, the rail (net · battery · volume, values on hover or when something is wrong), the leaf (tray; green with a count) |
+| **island** | `island/Island.qml` | one capsule that springs between views; priority: finder · player · toast · OSD · mode · earbuds just connected · keyboard layout (only when not English — click to switch back) · media (earbuds glyph in place of the cover while connected) · earbuds battery · idle |
+| **finder** | `island/Finder.qml` | apps, windows, run, and `marble-menu` pickers — all grown out of the island |
+| **tray** | `panels/Tray.qml` | notifications as a page; a sprig grows when it is empty |
+| **lock** | `lock/Lock.qml` | stems unfurl up both margins, the blossom over a Fraunces clock |
+| **theme** | `Theme.qml` | every colour, font, size and motion constant |
+
+Services (`services/`) are singletons over sysfs, PipeWire, MPRIS,
+NetworkManager, Hyprland and the notification server — no polling scripts.
+
+## Keys
+
+| | |
+|---|---|
+| `ALT+Space` → `D` / `W` / `R` | apps / windows / run (programs on `$PATH`) |
+| `ALT+Space` → `Shift+T` | timer (or just type `25m tea` into the app finder) |
+| `ALT+Space` → `P S G K T C B N M` | the menus in `menus/` (passwords, system, search, calc, tasks, clipboard, bluetooth, network, pacman) |
+| `ALT+N` · `ALT+Shift+N` | tray · do not disturb |
+| `ALT+C` | player |
+| `ALT+Y` | lock (falls back to hyprlock if the shell is down) |
+| `ALT+R` | restart the shell |
+
+Finder: type to filter, arrows / Tab / Ctrl+N,P to move, Enter to take,
+Shift+Enter to take exactly what you typed, Escape or a click away to close.
+In apps, start with `>` to run a shell line.
+
+## The split
+
+Two live things at once — a timer and music, or a mode / another keyboard
+layout over either — and the island splits like Apple's: the main pill keeps
+the higher one, the other drops into a round bubble beside it (a ring for the
+timer, bars for music). Click the bubble to open that thing's card.
+
+Every compact view is a `Chip` (`island/Chip.qml`): leading wing · mark ·
+trailing wing, both wings the same width, each item centred in its wing.
+
+## Privacy, screenshots, agents, dictation
+
+- **Privacy dots** (left of the island): leaf = camera, terracotta = mic,
+  blue = screen being shared. They stay whatever the island shows; when one
+  starts the island names the app for a moment, and hovering the dots names
+  them again. Mic = any PipeWire `Stream/Input/Audio`; camera = PipeWire
+  video input or any process holding `/dev/video*` (inotify-triggered scan);
+  screen = Hyprland's `screencast` event. (`services/Privacy.qml`)
+- **Screenshots**: hyprshot's notification becomes the island opening
+  around the picture itself; click to open it. Still kept in the tray.
+- **T3 Code**: with *Settings → General → Thread notifications* on, T3's
+  notifications become an agent chip — ✓ thread completed (a few seconds),
+  ? input / approval needed (stays until you focus T3 Code), ! failed or
+  usage limit. Click to jump to the thread. T3 only notifies while its
+  window is not focused.
+- **Dictation**: while voxtype / speed-of-sound is listening, the mode chip
+  shows your voice's live level (PipeWire peak meter on the default source)
+  instead of a dot.
+
+## Timer
+
+One countdown, shown on the island like Apple's: a filling ring, the mark,
+the time left (terracotta for the last ten seconds). Click it for the card —
+pause, +1 min, cancel. When it ends the island grows into "Time." with a
+soft chime (`assets/chime.wav`, made by `tools/chime.py`) and stays until you
+stop it, add a minute, or run it again.
+
+Durations: `25m`, `1h30`, `1h 30m`, `90s`, `1:30`, `2:00:00`, `5` (minutes),
+`1.5h` — anything after the duration is the label. The end time is stored in
+`~/.local/state/marble/timer.json`, so a restart or a suspend never loses it.
+
+```
+qs ipc call timer start "25m focus"     qs ipc call timer pause
+qs ipc call timer add 60                qs ipc call timer cancel
+qs ipc call timer status
+```
+
+## marble-menu
+
+`bin/marble-menu` (linked into `~/.local/bin`) is a `rofi -dmenu` stand-in:
+
+```sh
+printf 'a\nb\n' | marble-menu -p "Pick" [-password] [-display-columns N] \
+                              [-theme-str 'entry { placeholder: "…"; }']
+```
+
+It prints the choice and exits 0, or exits 1 when dismissed. It hands the
+list over with `qs ipc call picker open` and waits on a FIFO; every two
+seconds it checks the shell still holds its request, so a restart never
+leaves a script hanging. If the shell is not running it falls back to rofi.
+
+## Island modes
+
+Any program can put a word on the island: write `label` to
+`$XDG_RUNTIME_DIR/eww-mark/<source>` and delete the file to clear it (the
+directory name is kept from the eww era so tmux, voxtype, the dictation
+bridge and `hypr/land/floating.lua` did not have to change). Or:
+`qs ipc call modes set <source> <label>` / `… clear <source>`.
+
+## Flora
+
+`tools/flora.py` draws every leaf, stem and the blossom — hand-inked
+wobble, flat Marble fills a hair off the line, crumpled-paper facets — as
+stepped frames in `assets/flora/`. `components/Flora.qml` plays them back as
+stop-motion. After a palette change:
+
+```sh
+python3 ~/.config/quickshell/tools/flora.py ~/.config/quickshell/assets/flora
+```
+
+## Notifications and D-Bus
+
+`~/.local/share/dbus-1/services/` overrides swaync's and mako's activation
+files so a notification sent while the shell is down starts Quickshell, not
+an old daemon.

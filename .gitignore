@@ -12,7 +12,6 @@
 !/chromium-flags.conf
 !/mimeapps.list
 !/QtProject.conf
-!/starship.toml
 
 # 4. Allow configuration directories
 !/autostart/
@@ -35,6 +34,7 @@
 !/obs-studio/
 !/opencode/
 !/quickshell/
+!/uwsm/
 !/rofi/
 !/scripts/
 !/simple-update-notifier/
@@ -42,6 +42,7 @@
 !/systemd/
 !/television/
 !/tmux/
+!/theme/
 !/vesktop/
 !/zathura/
 !/herdr/
@@ -75,6 +76,17 @@
 /spicetify/Extensions/
 !/spicetify/config-xpui.ini
 
+# Marble (~/.config/theme)
+# out/ IS tracked: it only changes when the palette does, and keeping it in
+# the repo means a fresh machine gets the whole rice without running node.
+# The live mode and the symlink publishing it are per-machine, not config.
+/theme/state
+/theme/current
+
+# Generated from theme/templates/ on every switch — edit the templates
+/vesktop/themes/marble.css
+/starship.toml
+
 # General Cleanup
 **/.git/
 **/*.pma
@@ -85,3 +97,6 @@
 **/*.tmp
 **/*.bak
 **/*.swp
+
+# local opencode server credentials — never commit
+/opencode/service.json

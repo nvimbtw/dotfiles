@@ -17,12 +17,20 @@ hl.config({
         shadow = {
             enabled = false
         },
+        -- Opaque rice: nothing is translucent, so nothing is blurred. The
+        -- blur passes were also a steady cost on every redraw.
         blur = {
-            enabled = true,
-            size = 4,
+            enabled = false,
+            size = 8,
             passes = 3,
-            vibrancy = 0.1696,
+            noise = 0.008,
+            contrast = 0.95,
+            vibrancy = 0.1,
+            vibrancy_darkness = 0.0,
+            new_optimizations = true,
+            xray = false,
             popups = true,
+            popups_ignorealpha = 0.4,
             special = true,
         }
     },
@@ -37,6 +45,8 @@ hl.config({
     },
     debug = {
         vfr = true,
+        -- Repaint the whole output on updates to avoid stale regions in mirrors.
+        damage_tracking = 1,
     },
     input = {
         kb_layout = "us,si",
