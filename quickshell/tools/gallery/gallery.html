@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marble island gallery</title>
+<style>
+:root{color-scheme:dark;font:14px system-ui;color:var(--foreground,#dad5ca)}
+body{margin:8px}nav,section{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+button,select{font:inherit;background:var(--card,#242322);color:var(--foreground,#ddd);border:1px solid var(--border,#514d4c);border-radius:6px;padding:5px 9px}
+button[aria-pressed=true]{border-color:#87a987;color:#a8c297}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+figure{margin:0;padding:8px;background:#12120f;border-radius:8px;min-width:0}
+figcaption{font-size:12px;color:#c5c9c5;margin-bottom:4px}
+img{display:block;max-width:100%;height:auto}button,select{cursor:pointer}
+@media(min-width:520px){figure.wide{grid-column:span 2}}
+</style>
+<nav aria-label="Gallery"><button data-mode="overview" aria-pressed="true">Overview</button><button data-mode="singles">All chips</button><button data-mode="pairs">Split combinations</button><button data-mode="priority">Priority overrides</button></nav>
+<section id="filters"></section><div id="grid"></div>
+<script>
+(async()=>{
+const bytes=Uint8Array.from(atob('GALLERY_DATA'),x=>x.charCodeAt(0));
+const d=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+let mode='overview', main=0, side=-2, group='all';
+const filters=document.querySelector('#filters'),grid=document.querySelector('#grid');
+function image(i,j=-1){const id=(mode==="priority"?d.hidden:d.lookup)[i+','+j];if(id===undefined)return;const [w,h,b]=d.images[id];const f=document.createElement('figure'),l=document.createElement('figcaption'),img=document.createElement('img');l.textContent=d.names[i]+(j<0?'':(mode==='priority'?' over ':' + ')+d.names[j]);img.src='data:image/png;base64,'+b;img.width=w;img.height=h;if(w>330)f.className="wide";img.alt=l.textContent;f.append(l,img);grid.append(f)}
+const ids=d.names.map((_,i)=>i);
+const pick=(label,items,current,apply)=>{const s=document.createElement('select');s.setAttribute('aria-label',label);for(const [v,t] of items){s.add(new Option(t,v));}s.value=current;s.onchange=()=>{apply(s.value);draw()};filters.append(s)};
+function draw(){
+filters.replaceChildren();grid.replaceChildren();
+document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',mode===b.dataset.mode));
+if(mode==='overview'){
+for(const label of ['Commit','Push','Pull','Open PR','Docker · Build failed','Agent · input','Music playing','Timer · Running','Brightness','Dictation · Listening','HDMI · arrived','Privacy · cam + mic','Earbuds connected','Slovenian layout','Mode · Prefix','Earbuds · 82%','Idle blossom','Notification','Screenshot saved','Timer finished','Timer controls','Player controls','Finder · pick']){const i=d.names.indexOf(label);if(i>=0)image(i)}
+for(const [a,b] of [['Merge','Earbuds connected'],['Timer · Running','Music playing'],['Agent · failed','Docker · Build failed']]) image(d.names.indexOf(a),d.names.indexOf(b))
+}else if(mode==='singles'){
+pick('Chip family',[['all','All families'],...Array.from(new Set(d.kinds)).map(k=>[k,k])],group,v=>group=v);
+ids.filter(i=>group==='all'||d.kinds[i]===group).forEach(i=>image(i))
+}else{
+const pairs=mode==="priority"?d.hidden:d.lookup;const mains=ids.filter(i=>ids.some(j=>pairs[i+','+j]!==undefined));
+if(!mains.includes(main))main=mains[0];
+pick('Main chip',mains.map(i=>[i,d.names[i]]),main,v=>{main=+v;side=-2});
+const peers=ids.filter(j=>pairs[main+','+j]!==undefined);
+if(!peers.includes(side))side=-2;pick('Second activity',[[-2,mode==='priority'?'All hidden activities':'All side chips'],...peers.map(j=>[j,d.names[j]])],side,v=>side=+v);
+peers.filter(j=>side===-2||side===j).forEach(j=>image(main,j))
+}}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;draw()});draw()
+})()
+</script>

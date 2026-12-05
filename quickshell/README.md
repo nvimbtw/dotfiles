@@ -165,3 +165,12 @@ reloads stay in the drawer. Alerts are limited to one every 30 seconds
 across the stack, with a two-minute per-container cooldown. A reported
 problem can show one recovery after 30 stable seconds. Click the Docker
 chip to open that container’s logs in Ghostty.
+
+## Island gallery
+
+Run `python3 ~/.config/quickshell/tools/gallery/render.py ~/.local/share/marble/island-gallery`
+to generate a self-contained `index.html` and individual PNGs. The script runs
+a separate offscreen Quickshell instance with sample inputs and captures the
+settled production island components. The gallery lets you choose the main
+chip and a second activity to see a split or priority override. Combinations
+with identical side-badge artwork share an image.
