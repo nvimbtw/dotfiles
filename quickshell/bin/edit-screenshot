@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -eu
+image=${1:?expected a screenshot path}
+if [[ ! -f $image ]]; then
+    notify-send 'Screenshot unavailable' 'The file has moved or was deleted.'
+    exit 1
+fi
+editor=$(command -v satty || true)
+if [[ -z $editor ]]; then editor=$HOME/.local/bin/satty; fi
+if [[ ! -x $editor ]]; then
+    notify-send 'Screenshot editor unavailable' 'Install Satty to crop and annotate screenshots.'
+    exit 1
+fi
+# Satty expands strftime directives in its output path; keep literal percent signs.
+stem=${image%.*}
+exec "$editor" --filename "$image" --initial-tool crop --copy-command wl-copy \
+    --output-filename "${stem//%/%%}-edited-%Y%m%d-%H%M%S-%f.png"

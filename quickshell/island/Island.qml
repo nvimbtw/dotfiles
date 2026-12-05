@@ -202,7 +202,7 @@ Item {
     // stays until you go to T3 Code (or the notification is dismissed)
     Timer {
         interval: 4500
-        running: Notifs.shot !== null
+        running: Notifs.shot !== null && !shotView.hovered
         onTriggered: Notifs.clearShot()
     }
     Timer {

@@ -174,3 +174,9 @@ a separate offscreen Quickshell instance with sample inputs and captures the
 settled production island components. The gallery lets you choose the main
 chip and a second activity to see a split or priority override. Combinations
 with identical side-badge artwork share an image.
+
+Click **Edit** in the screenshot card to crop, draw, add arrows or text,
+or blur a region in Satty. Hovering keeps the card open. Clicking the image
+opens the viewer. Save writes a timestamped PNG beside the original, and
+Copy puts the edited image on the clipboard. The launcher finds `satty`
+on PATH or in `~/.local/bin`.

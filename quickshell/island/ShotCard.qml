@@ -1,7 +1,9 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
 import "../services"
+import "../components"
 import ".."
 
 // A screenshot, just taken: the island opens around the picture itself.
@@ -11,6 +13,9 @@ IslandView {
     property var shot: Notifs.shot
     property string path: ""
     onShotChanged: if (shot) path = shot.path
+
+    readonly property bool hovered: hover.hovered
+    HoverHandler { id: hover }
 
     implicitWidth: 300
     implicitHeight: 214
@@ -23,56 +28,63 @@ IslandView {
         height: Math.round(width * 10 / 16)
         radius: 12
         color: Theme.raised
+        TapHandler {
+            onTapped: {
+                Quickshell.execDetached(["xdg-open", root.path]);
+                Notifs.clearShot();
+            }
+        }
         Image {
             anchors.fill: parent
-            source: root.path ? "file://" + root.path : ""
+            source: root.path ? "file://" + root.path.split("/").map(encodeURIComponent).join("/") : ""
             sourceSize: Qt.size(560, 350)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
         }
     }
-    Row {
-        anchors {
-            left: pic.left
-            leftMargin: 4
-            top: pic.bottom
-            topMargin: 9
-        }
-        spacing: 8
+    RowLayout {
+        anchors.left: pic.left
+        anchors.right: pic.right
+        anchors.top: pic.bottom
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 4
+        anchors.rightMargin: 4
+        spacing: 7
+
         Text {
+            Layout.alignment: Qt.AlignVCenter
             text: "󰄀"
             color: Theme.leaf
             font.family: Theme.icons
             font.pixelSize: 12
         }
         Text {
+            Layout.alignment: Qt.AlignBaseline
             text: "Saved · copied"
             color: Theme.inkDim
             font.family: Theme.sans
             font.pixelSize: 12
         }
-    }
-    Text {
-        anchors {
-            right: pic.right
-            rightMargin: 4
-            top: pic.bottom
-            topMargin: 9
+        Text {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignBaseline
+            text: root.path.split("/").pop()
+            textFormat: Text.PlainText
+            color: Theme.muted
+            font.family: Theme.mono
+            font.pixelSize: Theme.textXs
+            elide: Text.ElideLeft
+            horizontalAlignment: Text.AlignRight
         }
-        text: root.path.split("/").pop()
-        color: Theme.muted
-        font.family: Theme.mono
-        font.pixelSize: Theme.textXs
-        elide: Text.ElideLeft
-        width: 140
-        horizontalAlignment: Text.AlignRight
-    }
-
-    TapHandler {
-        onTapped: {
-            Quickshell.execDetached(["xdg-open", root.path]);
-            Notifs.clearShot();
+        TextButton {
+            Layout.alignment: Qt.AlignBaseline
+            text: "Edit"
+            tone: Theme.leaf
+            onClicked: {
+                Quickshell.execDetached([Quickshell.shellDir + "/bin/edit-screenshot", root.path]);
+                Notifs.clearShot();
+            }
         }
     }
 }

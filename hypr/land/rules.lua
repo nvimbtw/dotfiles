@@ -19,6 +19,13 @@ hl.window_rule({
     workspace = "5 silent",
 })
 
+hl.window_rule({
+    match = { class = "^com[.]gabm[.]satty$" },
+    float = true,
+    size = "(monitor_w*0.75) (monitor_h*0.75)",
+    center = true,
+})
+
 -- ── The shell's surfaces ─────────────────────────────────────────────────
 -- Quickshell (bar, island, tray) animates itself — springs, page slides,
 -- stepped flora — so the compositor keeps its hands off: no fade or popin
