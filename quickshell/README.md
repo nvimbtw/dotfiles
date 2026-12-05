@@ -149,4 +149,5 @@ after an hour of inactivity. The watcher reads the installed T3 v2 SQLite
 projections in read-only mode. The agent integration does not require MCP.
 
 A failed Neovim build offers **Jump to error** in the island and notification
-tray.
+tray. **Super+Z** captures the originating window for dictation. Switching
+windows before transcription finishes offers **Return & paste** or **Copy**.

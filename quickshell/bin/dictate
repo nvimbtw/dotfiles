@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+set -euo pipefail
+exec 9>"${XDG_RUNTIME_DIR:?}/voxtype-toggle.lock"
+flock -w 10 9
+systemctl --user start voxtype.service
+for attempt in {1..50}; do
+    if [[ -s "$XDG_RUNTIME_DIR/voxtype/pid" ]]; then
+        if [[ $(cat "$XDG_RUNTIME_DIR/voxtype/state" 2>/dev/null) != recording && $(cat "$XDG_RUNTIME_DIR/voxtype/state" 2>/dev/null) != streaming ]]; then
+            umask 077
+            # Snapshot at the keypress, before the recorder or a new window can take focus.
+            hyprctl activewindow -j | python3 -c 'import json,sys; w=json.load(sys.stdin); json.dump({k:w.get(k) for k in ("address","pid","class")},sys.stdout)' > "$XDG_RUNTIME_DIR/voxtype/origin.tmp" || true
+            mv "$XDG_RUNTIME_DIR/voxtype/origin.tmp" "$XDG_RUNTIME_DIR/voxtype/origin.json"
+        fi
+        exec "$HOME/.local/bin/voxtype" record toggle
+    fi
+    sleep 0.1
+done
+notify-send 'Voxtype' 'Dictation did not start. Check voxtype.service.'
+exit 1

@@ -75,7 +75,7 @@ end)
 
 -- Basic Binds
 -- Voxtype: tap once to record, tap again to transcribe and paste.
-hl.bind("SUPER + Z", hl.dsp.exec_cmd("~/.local/bin/voxtype-toggle"),
+hl.bind("SUPER + Z", hl.dsp.exec_cmd("~/.config/quickshell/bin/dictate"),
     { description = "Start/stop voice dictation" })
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("cliphist wipe"))
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
