@@ -4,11 +4,14 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../components"
+import "../services"
 import ".."
 
 PanelWindow {
     id: drawer
 
+    readonly property var sections: (samples.sections ?? []).concat(
+        Activity.dockerRows.length ? [["Docker", Activity.dockerRows]] : [])
     property bool open: false
     function toggle() {
         open = !open;
@@ -165,11 +168,11 @@ PanelWindow {
                         }
                     }
                     Repeater {
-                        model: drawer.samples.sections?.length ?? 0
+                        model: drawer.sections.length
                         delegate: Column {
                             id: section
                             required property int index
-                            readonly property var dataRow: drawer.samples.sections?.[index] ?? ["", []]
+                            readonly property var dataRow: drawer.sections[index] ?? ["", []]
                             width: content.width
                             Item {
                                 width: parent.width

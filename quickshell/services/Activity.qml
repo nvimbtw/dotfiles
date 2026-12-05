@@ -10,6 +10,28 @@ Singleton {
         running: true
         command: ["python3", Quickshell.shellDir + "/tools/review.py", "watch"]
     }
+    readonly property string dockerGlyph: "\ue7b0"  // nf-dev-docker
+    property var dockerRows: []
+    property var dockerAlert: null
+    Process {
+        running: true
+        command: ["python3", Quickshell.shellDir + "/tools/docker-events.py"]
+        stdout: SplitParser {
+            onRead: line => {
+                const event = JSON.parse(line);
+                if (event.rows !== undefined) root.dockerRows = event.rows;
+                else {
+                    root.dockerAlert = event;
+                    dockerExpiry.restart();
+                }
+            }
+        }
+    }
+    Timer {
+        id: dockerExpiry
+        interval: 8000
+        onTriggered: root.dockerAlert = null
+    }
     property var gitQueue: []
     readonly property var git: gitQueue[0] ?? null
     property bool gitVisible: false

@@ -35,6 +35,7 @@ Item {
         [Timers.done, "timerDone", 3],
         [Notifs.agent, "agent", Notifs.agent?.state === "input" || Notifs.agent?.state === "failed" ? 3 : 2],
         [Activity.phase, "hdmi", Activity.phase === "confirm" ? 3 : 2],
+        [Activity.dockerAlert, "docker", Activity.dockerAlert?.failed ? 3 : 2],
         [Activity.git, "git", Activity.git?.failed ? 3 : 2],
         [Notifs.toast, "toast", 2], [Notifs.shot, "shot", 2], [osdKind, "osd", 2],
         [(privacyNews || privacyPeek) && Privacy.any, "privacy", 2],
@@ -63,7 +64,7 @@ Item {
     })[Activity.git?.operation] ?? "\uf418"
 
     readonly property var views: ({
-            hdmi: hdmiView, git: gitView,
+            hdmi: hdmiView, docker: dockerView, git: gitView,
             idle: idleView,
             media: mediaView,
             mode: modeView,
@@ -344,8 +345,8 @@ Item {
             anchors.centerIn: parent
             visible: !["timer", "media"].includes(bubbleItem.showing)
             color: Theme.leaf
-            font.family: bubbleItem.showing === "git" ? Theme.icons : Theme.sans
-            text: ({git:island.gitGlyph, hdmi:"▣", mode:"⌘", dictation:"●", osd:"◐", toast:"✉",
+            font.family: ["git", "docker"].includes(bubbleItem.showing) ? Theme.icons : Theme.sans
+            text: ({docker:Activity.dockerGlyph, git:island.gitGlyph, hdmi:"▣", mode:"⌘", dictation:"●", osd:"◐", toast:"✉",
                     shot:"▧", agent:"✦", privacy:"●", layout:"⌨", buds:"♫", budsNews:"♫",
                     timerDone:"◷"})[bubbleItem.showing] ?? ""
         }
@@ -390,7 +391,7 @@ Item {
         }
 
         TapHandler {
-            enabled: island.compact && !["git", "hdmi", "agent"].includes(island.kind)
+            enabled: island.compact && !["git", "hdmi", "agent", "docker"].includes(island.kind)
             onTapped: {
                 if (island.kind === "layout")
                     Keyboard.next();
@@ -405,6 +406,41 @@ Item {
 
         // Every view is laid out at its own size and centred at the top; the
         // shape crops it while it grows.
+        IslandView {
+            id: dockerView
+            active: island.kind === "docker"
+            implicitWidth: dockerRow.implicitWidth + 26
+            implicitHeight: 22
+            Row {
+                id: dockerRow
+                anchors.centerIn: parent
+                spacing: 8
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Activity.dockerGlyph
+                    font.family: Theme.icons
+                    font.pixelSize: 15
+                    color: Activity.dockerAlert?.failed ? Theme.terracotta : Theme.leaf
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(350, implicitWidth)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: Activity.dockerAlert?.label ?? ""
+                    font.family: Theme.sans
+                    font.pixelSize: 13
+                    color: Theme.ink
+                }
+            }
+            TapHandler {
+                onTapped: {
+                    const id = Activity.dockerAlert?.id ?? "";
+                    if (/^[a-f0-9]{64}$/.test(id))
+                        Quickshell.execDetached(["ghostty", "--wait-after-command=true", "-e", "docker", "logs", "--tail", "80", "--follow", id]);
+                }
+            }
+        }
         IslandView {
             id: gitView
             TapHandler {

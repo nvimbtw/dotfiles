@@ -151,3 +151,17 @@ projections in read-only mode. The agent integration does not require MCP.
 A failed Neovim build offers **Jump to error** in the island and notification
 tray. **Super+Z** captures the originating window for dictation. Switching
 windows before transcription finishes offers **Return & paste** or **Copy**.
+
+## Docker
+
+Alt+U shows Docker services and their latest observed development-watcher
+state. The watcher follows new container logs and recognizes cargo-watch,
+Uvicorn, nodemon and common Vite/Bun messages. Silent in-process reloads
+have no Docker event to observe.
+
+The island shows unexpected exits, OOM kills, unhealthy checks, recognized
+build failures and repeated starts (three within two minutes). Routine
+reloads stay in the drawer. Alerts are limited to one every 30 seconds
+across the stack, with a two-minute per-container cooldown. A reported
+problem can show one recovery after 30 stable seconds. Click the Docker
+chip to open that container’s logs in Ghostty.
