@@ -18,18 +18,22 @@ Singleton {
     property string label: ""
     property bool hdmiVisible: false
 
+    function enqueueGit(line) {
+        const event = JSON.parse(line);
+        event.time = Date.now();
+        const pending = gitQueue.filter(e => event.time - e.time < 30000);
+        pending.push(event);
+        gitQueue = pending.sort((a, b) => Number(b.failed) - Number(a.failed)).slice(0, 8);
+    }
     Process {
         running: true
         command: ["python3", Quickshell.shellDir + "/tools/git-events.py"]
-        stdout: SplitParser {
-            onRead: line => {
-                const event = JSON.parse(line);
-                event.time = Date.now();
-                const pending = root.gitQueue.filter(e => Date.now() - e.time < 30000);
-                pending.push(event);
-                root.gitQueue = pending.sort((a, b) => Number(b.failed) - Number(a.failed)).slice(0, 8);
-            }
-        }
+        stdout: SplitParser { onRead: line => root.enqueueGit(line) }
+    }
+    Process {
+        running: true
+        command: ["python3", Quickshell.shellDir + "/tools/pr-events.py"]
+        stdout: SplitParser { onRead: line => root.enqueueGit(line) }
     }
     Timer {
         interval: 4500

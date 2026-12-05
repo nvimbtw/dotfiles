@@ -55,6 +55,13 @@ Item {
         : ["choice", "applying", "confirm"].includes(Activity.phase) ? "hdmi" : ""
     readonly property string kind: control || (peers.includes(preferred) ? preferred : peers[0]) || "idle"
 
+    readonly property string gitGlyph: ({
+        commit: "\ueafc", push: "\ueb41", "force-push": "\ueb3f", pull: "\ueb40",
+        merge: "\ueafe", switch: "\uf418", checkout: "\uf418", clone: "\ueb3e",
+        "pr-open": "\uea64", "pr-draft": "\uebdb", "pr-merged": "\uf419", "pr-closed": "\uebda",
+        rebase: "\ueafd", "cherry-pick": "\ue29b", revert: "\ueae2"
+    })[Activity.git?.operation] ?? "\uf418"
+
     readonly property var views: ({
             hdmi: hdmiView, git: gitView,
             idle: idleView,
@@ -337,8 +344,8 @@ Item {
             anchors.centerIn: parent
             visible: !["timer", "media"].includes(bubbleItem.showing)
             color: Theme.leaf
-            font.family: Theme.sans
-            text: ({git:"⑂", hdmi:"▣", mode:"⌘", dictation:"●", osd:"◐", toast:"✉",
+            font.family: bubbleItem.showing === "git" ? Theme.icons : Theme.sans
+            text: ({git:island.gitGlyph, hdmi:"▣", mode:"⌘", dictation:"●", osd:"◐", toast:"✉",
                     shot:"▧", agent:"✦", privacy:"●", layout:"⌨", buds:"♫", budsNews:"♫",
                     timerDone:"◷"})[bubbleItem.showing] ?? ""
         }
@@ -400,19 +407,35 @@ Item {
         // shape crops it while it grows.
         IslandView {
             id: gitView
+            TapHandler {
+                enabled: !!Activity.git?.url
+                onTapped: Qt.openUrlExternally(Activity.git.url)
+            }
             active: island.kind === "git"
-            implicitWidth: gitLabel.width + 26
+            implicitWidth: gitRow.implicitWidth + 26
             implicitHeight: 22
-            Text {
-                id: gitLabel
+            Row {
+                id: gitRow
                 anchors.centerIn: parent
-                width: Math.min(360, implicitWidth)
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                text: "⑂   " + (Activity.git?.label ?? "Git")
-                color: Activity.git?.failed ? Theme.terracotta : Theme.leaf
-                font.family: Theme.sans
-                font.pixelSize: 13
+                spacing: 8
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: island.gitGlyph
+                    font.family: Theme.icons
+                    font.pixelSize: 15
+                    color: gitLabel.color
+                }
+                Text {
+                    id: gitLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(360, implicitWidth)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: Activity.git?.label ?? "Git"
+                    color: Activity.git?.failed ? Theme.terracotta : Theme.leaf
+                    font.family: Theme.sans
+                    font.pixelSize: 13
+                }
             }
         }
         IslandView {
