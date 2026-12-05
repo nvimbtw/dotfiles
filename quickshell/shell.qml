@@ -100,6 +100,18 @@ ShellRoot {
                     y: 4
                 }
 
+                Binding {
+                    target: Activity
+                    property: "gitVisible"
+                    when: perScreen.primary
+                    value: island.kind === "git" || island.bubbleKind === "git"
+                }
+                Binding {
+                    target: Activity
+                    property: "hdmiVisible"
+                    when: perScreen.primary
+                    value: island.kind === "hdmi" || island.bubbleKind === "hdmi"
+                }
                 Connections {
                     target: shell
                     function onLauncherToggled(mode) {
@@ -117,10 +129,21 @@ ShellRoot {
 
     Tray {
         id: tray
+        onOpenChanged: if (open) stats.open = false
+    }
+
+    Stats {
+        id: stats
+        onOpenChanged: if (open) tray.open = false
     }
 
     Lock {
         id: lock
+    }
+
+    IpcHandler {
+        target: "stats"
+        function toggle(): void { stats.toggle(); }
     }
 
     signal launcherToggled(string mode)

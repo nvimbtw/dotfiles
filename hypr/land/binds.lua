@@ -83,6 +83,7 @@ hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("~/.config/theme/chromium/chromium"))
 -- so a crashed shell never leaves you without a lock or a launcher.
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("qs kill; qs -d --no-duplicate"))
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs ipc call player toggle"))
+hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("qs ipc call stats toggle"))
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call tray toggle"))
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd("qs ipc call notifs dnd"))
 hl.bind(mainMod .. " + Y", hl.dsp.exec_cmd("qs ipc call lockscreen lock || hyprlock"))

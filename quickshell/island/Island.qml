@@ -30,43 +30,32 @@ Item {
     readonly property bool expanded: kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot"
     readonly property bool wantsKeyboard: kind === "launcher"
 
-    readonly property string kind: {
-        if (launcherOpen)
-            return "launcher";
-        if (playerOpen)
-            return "player";
-        if (timerOpen && Timers.active)
-            return "timerCard";
-        if (Notifs.toast)
-            return "toast";
-        if (Notifs.shot)
-            return "shot";
-        if (Timers.done)
-            return "timerDone";
-        if (Notifs.agent)
-            return "agent";
-        if (osdKind)
-            return "osd";
-        if (Modes.current?.source === "dictation")
-            return "dictation";
-        if ((privacyNews || privacyPeek) && Privacy.any)
-            return "privacy";
-        if (Modes.current)
-            return "mode";
-        if (budsNews)
-            return "budsNews";
-        if (!Keyboard.english)
-            return "layout";
-        if (Timers.active)
-            return "timer";
-        if (Media.playing)
-            return "media";
-        if (Buds.connected)
-            return "buds";
-        return "idle";
+    readonly property var candidates: [
+        [Timers.done, "timerDone", 3],
+        [Notifs.agent, "agent", Notifs.agent?.state === "input" || Notifs.agent?.state === "failed" ? 3 : 2],
+        [Activity.phase, "hdmi", Activity.phase === "confirm" ? 3 : 2],
+        [Activity.git, "git", Activity.git?.failed ? 3 : 2],
+        [Notifs.toast, "toast", 2], [Notifs.shot, "shot", 2], [osdKind, "osd", 2],
+        [(privacyNews || privacyPeek) && Privacy.any, "privacy", 2],
+        [Modes.current, Modes.current?.source === "dictation" ? "dictation" : "mode", 2],
+        [budsNews, "budsNews", 2], [!Keyboard.english, "layout", 1],
+        [Timers.active, "timer", 1], [Media.playing, "media", 1], [Buds.connected, "buds", 1]
+    ].filter(entry => !!entry[0])
+    readonly property var peers: {
+        const highest = Math.max(0, ...candidates.map(entry => entry[2]));
+        return candidates.filter(entry => entry[2] === highest).map(entry => entry[1]);
     }
+    property string preferred: ""
+    onPeersChanged: {
+        if (!peers.includes(preferred)) preferred = peers[0] ?? "";
+    }
+    readonly property string control: launcherOpen ? "launcher" : playerOpen ? "player"
+        : timerOpen && Timers.active ? "timerCard"
+        : ["choice", "applying", "confirm"].includes(Activity.phase) ? "hdmi" : ""
+    readonly property string kind: control || (peers.includes(preferred) ? preferred : peers[0]) || "idle"
 
     readonly property var views: ({
+            hdmi: hdmiView, git: gitView,
             idle: idleView,
             media: mediaView,
             mode: modeView,
@@ -102,19 +91,7 @@ Item {
     // keyboard layout over either) and the island splits, the way Apple's
     // does: the main pill keeps the higher one, and the other drops into a
     // round bubble beside it — its minimal form, a ring or the bars.
-    readonly property string bubbleKind: {
-        if (expanded)
-            return "";
-        const live = [];
-        if (Timers.active)
-            live.push("timer");
-        if (Media.playing)
-            live.push("media");
-        const rest = live.filter(k => k !== kind);
-        if (["mode", "dictation", "layout", "timer", "budsNews"].indexOf(kind) >= 0 && rest.length)
-            return rest[0];
-        return "";
-    }
+    readonly property string bubbleKind: control ? "" : peers.find(peer => peer !== kind) ?? ""
     property alias bubble: bubbleItem
     property alias dots: dotsItem
 
@@ -207,6 +184,8 @@ Item {
         function onActiveChanged() {
             if (!Timers.active)
                 island.timerOpen = false;
+            else
+                island.preferred = "timer";
         }
     }
 
@@ -353,14 +332,17 @@ Item {
             playing: bubbleItem.shown && Media.playing
         }
 
-        TapHandler {
-            onTapped: {
-                if (bubbleItem.showing === "timer")
-                    island.timerOpen = true;
-                else
-                    island.togglePlayer();
-            }
+        Text {
+            anchors.centerIn: parent
+            visible: !["timer", "media"].includes(bubbleItem.showing)
+            color: Theme.leaf
+            font.family: Theme.sans
+            text: ({git:"⑂", hdmi:"▣", mode:"⌘", dictation:"●", osd:"◐", toast:"✉",
+                    shot:"▧", agent:"✦", privacy:"●", layout:"⌨", buds:"♫", budsNews:"♫",
+                    timerDone:"◷"})[bubbleItem.showing] ?? ""
         }
+        TapHandler { onTapped: island.preferred = island.bubbleKind }
+
     }
 
     Rectangle {
@@ -400,7 +382,7 @@ Item {
         }
 
         TapHandler {
-            enabled: island.compact
+            enabled: island.compact && !["git", "hdmi"].includes(island.kind)
             onTapped: {
                 if (island.kind === "layout")
                     Keyboard.next();
@@ -415,6 +397,56 @@ Item {
 
         // Every view is laid out at its own size and centred at the top; the
         // shape crops it while it grows.
+        IslandView {
+            id: gitView
+            active: island.kind === "git"
+            implicitWidth: gitLabel.width + 26
+            implicitHeight: 22
+            Text {
+                id: gitLabel
+                anchors.centerIn: parent
+                width: Math.min(360, implicitWidth)
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                text: "⑂   " + (Activity.git?.label ?? "Git")
+                color: Activity.git?.failed ? Theme.terracotta : Theme.leaf
+                font.family: Theme.sans
+                font.pixelSize: 13
+            }
+        }
+        IslandView {
+            id: hdmiView
+            active: island.kind === "hdmi"
+            implicitWidth: controls.width + 28
+            implicitHeight: 26
+            Row {
+                id: controls
+                anchors.centerIn: parent
+                spacing: 14
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Activity.phase === "confirm" ? "Keep layout? · " + Activity.secondsLeft + "s" : Activity.phase === "choice" ? "Display"
+                        : Activity.phase === "applying" ? "Applying layout…" : Activity.label
+                    color: Theme.ink
+                    font.family: Theme.sans
+                    font.pixelSize: 13
+                }
+                Repeater {
+                    model: Activity.phase === "arrived" ? ["Choose layout"] : Activity.phase === "choice"
+                        ? ["Extend", "Mirror", "External only", "Close"] : Activity.phase === "confirm" ? ["Keep", "Undo"] : []
+                    TextButton {
+                        required property string modelData
+                        text: modelData
+                        onClicked: {
+                            if (modelData === "Choose layout") Activity.phase = "choice";
+                            else if (modelData === "Close") Activity.phase = "";
+                            else if (Activity.phase === "confirm") Activity.answer(modelData === "Keep");
+                            else Activity.choose(modelData);
+                        }
+                    }
+                }
+            }
+        }
         IdleView {
             id: idleView
             active: island.kind === "idle"

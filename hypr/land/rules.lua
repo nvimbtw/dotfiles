@@ -24,7 +24,7 @@ hl.window_rule({
 -- stepped flora — so the compositor keeps its hands off: no fade or popin
 -- on top, which would blur every one of those into mush. The rice is
 -- opaque now, so nothing is blurred either.
-for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray" }) do
+for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray", "marble-stats" }) do
     hl.layer_rule({
         name    = ns .. "-still",
         match   = { namespace = "^" .. ns .. "$" },
