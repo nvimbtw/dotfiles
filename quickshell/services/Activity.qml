@@ -6,6 +6,10 @@ import Quickshell.Hyprland
 
 Singleton {
     id: root
+    Process {
+        running: true
+        command: ["python3", Quickshell.shellDir + "/tools/review.py", "watch"]
+    }
     property var gitQueue: []
     readonly property var git: gitQueue[0] ?? null
     property bool gitVisible: false

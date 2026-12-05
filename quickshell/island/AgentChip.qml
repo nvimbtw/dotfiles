@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import "../services"
 import "../components"
@@ -16,24 +17,24 @@ IslandView {
     readonly property color tone: held.state === "done" ? Theme.leaf : held.state === "input" ? Theme.sand : Theme.red
     readonly property string glyph: held.state === "done" ? "󰄬" : held.state === "input" ? "󰋗" : "󰀦"
 
-    implicitWidth: Math.min(360, Math.max(170, row.implicitWidth + 30))
+    implicitWidth: Math.min(435, Math.max(170, row.implicitWidth + 24))
     implicitHeight: 22
 
-    Row {
+    RowLayout {
         id: row
-        anchors.verticalCenter: parent.verticalCenter
-        x: 12
-        width: parent.width - 24
+        anchors.fill: parent
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
         spacing: 8
         Text {
-            anchors.verticalCenter: parent.verticalCenter
+            Layout.alignment: Qt.AlignVCenter
             text: root.glyph
             color: root.tone
             font.family: Theme.icons
             font.pixelSize: 13
         }
         Text {
-            anchors.verticalCenter: parent.verticalCenter
+            Layout.alignment: Qt.AlignBaseline
             text: "T3"
             color: Theme.muted
             font.family: Theme.mono
@@ -41,18 +42,27 @@ IslandView {
             font.letterSpacing: 1
         }
         Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, 260)
+            Layout.fillWidth: true
+            Layout.maximumWidth: 250
+            Layout.alignment: Qt.AlignBaseline
             text: root.held.title
+            textFormat: Text.PlainText
             color: Theme.ink
             font.family: Theme.sans
             font.pixelSize: 12
             elide: Text.ElideRight
         }
+        TextButton {
+            id: reviewButton
+            Layout.alignment: Qt.AlignBaseline
+            text: "Review"
+            onClicked: Quickshell.execDetached(["python3", Quickshell.shellDir + "/tools/review.py", "thread", root.held.title])
+        }
     }
 
     TapHandler {
         onTapped: {
+            if (point.position.x >= row.x + reviewButton.x - 4) return;
             const n = root.a?.n;
             const def = (n?.actions ?? []).find(x => x.identifier === "default");
             if (def)

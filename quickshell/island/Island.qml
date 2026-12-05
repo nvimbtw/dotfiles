@@ -383,7 +383,7 @@ Item {
         }
 
         TapHandler {
-            enabled: island.compact && !["git", "hdmi"].includes(island.kind)
+            enabled: island.compact && !["git", "hdmi", "agent"].includes(island.kind)
             onTapped: {
                 if (island.kind === "layout")
                     Keyboard.next();

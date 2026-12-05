@@ -128,3 +128,25 @@ python3 ~/.config/quickshell/tools/flora.py ~/.config/quickshell/assets/flora
 `~/.local/share/dbus-1/services/` overrides swaync's and mako's activation
 files so a notification sent while the shell is down starts Quickshell, not
 an old daemon.
+
+## Agent worktrees
+
+Press **Alt+Space, V** to search T3 threads and their projects’ Git worktrees.
+**Review** on a T3 chip opens its checkout. Ambiguous notification titles open
+the picker. The bridge matches the project to a tmux session by its root,
+uses the first pane of the first window, and focuses the Ghostty tmux client
+on Hyprland workspace 1. An occupied non-editor pane reports that it is busy.
+
+A checkout gets a tab in that session’s Neovim with a tab-local working
+directory. Enter opens a changed file, r refreshes the list, and
+**Space, w, p** returns to the previous checkout (with the configured leader).
+The list includes branch changes against the merge base with origin’s default
+branch, main or master when available, plus local changes and untracked files.
+
+Active local T3 projects without a matching session get a detached editor.
+Only untouched sessions created by the watcher are eligible for cleanup
+after an hour of inactivity. The watcher reads the installed T3 v2 SQLite
+projections in read-only mode. The agent integration does not require MCP.
+
+A failed Neovim build offers **Jump to error** in the island and notification
+tray.

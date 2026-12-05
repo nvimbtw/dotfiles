@@ -14,6 +14,10 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m region -o ~/Pictures
 -- Finder submap: Alt+Space, then a letter
 hl.bind(mainMod .. " + Space", hl.dsp.submap("finder"))
 hl.define_submap("finder", function()
+    hl.bind("V", function()
+        hl.dispatch(hl.dsp.exec_cmd("python3 ~/.config/quickshell/tools/review.py finder"))
+        hl.dispatch(hl.dsp.submap("reset"))
+    end)
     hl.bind("D", function()
         hl.dispatch(hl.dsp.exec_cmd("qs ipc call launcher toggle"))
         hl.dispatch(hl.dsp.submap("reset"))
