@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+src=$(dirname -- "$(realpath -- "$0")")/../tools/tablet-keyboard
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/marble"
+helper="$cache/tablet-key"
+if [[ ! -x "$helper" || "$src/key.c" -nt "$helper" || "$src/virtual-keyboard.xml" -nt "$helper" ]]; then
+    mkdir -p -- "$cache"
+    build=$(mktemp -d "$cache/tablet-key.XXXXXX")
+    trap 'rm -rf -- "$build"' EXIT
+    wayland-scanner client-header "$src/virtual-keyboard.xml" "$build/virtual-keyboard.h"
+    wayland-scanner private-code "$src/virtual-keyboard.xml" "$build/virtual-keyboard.c"
+    cc -O2 -I "$build" "$src/key.c" "$build/virtual-keyboard.c" -lwayland-client -lxkbcommon -o "$build/tablet-key"
+    mv -f -- "$build/tablet-key" "$helper"
+    rm -rf -- "$build"
+    trap - EXIT
+fi
+exec "$helper" "$@"

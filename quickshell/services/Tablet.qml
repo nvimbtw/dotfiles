@@ -41,17 +41,10 @@ Singleton {
             preference = mode;
     }
 
-    function desktopKey(value, named, modifiers) {
-        const args = [];
-        for (const modifier of modifiers)
-            args.push("-M", modifier);
-        if (named || modifiers.length)
-            args.push("-k", value === " " ? "space" : value);
-        else
-            args.push("--", value);
-        for (const modifier of modifiers)
-            args.push("-m", modifier);
-        keyQueue = [...keyQueue, args];
+    function desktopKey(value, named, modifiers, slovenian) {
+        const flags = modifiers.map(modifier => modifier[0]).join("");
+        keyQueue = [...keyQueue, [slovenian ? "si" : "us", named ? "name" : "char",
+            named ? value : String(value.codePointAt(0)), flags]];
         nextKey();
     }
 
@@ -61,7 +54,7 @@ Singleton {
             return;
         const args = keyQueue[0];
         keyQueue = keyQueue.slice(1);
-        typing.command = ["sh", "-c", 'if command -v wtype >/dev/null; then exec wtype "$@"; else exec "$HOME/.local/bin/wtype" "$@"; fi', "wtype", ...args];
+        typing.command = [Quickshell.shellDir + "/bin/tablet-key", ...args];
         typing.running = true;
     }
 

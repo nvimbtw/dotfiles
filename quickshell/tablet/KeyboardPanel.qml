@@ -41,7 +41,7 @@ PanelWindow {
         anchors.topMargin: 10
         anchors.bottomMargin: 10
         width: Math.min(parent.width - panel.railWidth, 920) - 20
-        onKey: (value, named, modifiers) => Tablet.desktopKey(value, named, modifiers)
+        onKey: (value, named, modifiers) => Tablet.desktopKey(value, named, modifiers, keys.slovenian)
         onHideRequested: Tablet.keyboardOpen = false
     }
 }

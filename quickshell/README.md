@@ -193,8 +193,10 @@ In Workspaces, tap a workspace to switch
 there, or tap **Move** beside a window and choose an existing workspace or
 **New workspace**. **Go there** on the island follows a move.
 
-The on-screen keyboard uses `wtype` (the Arch package or a copy in
-`~/.local/bin`). Tap the password field on the session lock to type there.
+The on-screen keyboard uses a Wayland virtual keyboard with a standard
+US/Slovenian keymap. The first key press builds its helper using a C compiler,
+`wayland-scanner`, and the Wayland and libxkbcommon headers. Tap the password
+field on the session lock to type there.
 Voxtype dictates into Finder when it is open and into the focused app otherwise.
 Tablet settings contains the mode override. From a terminal, `qs ipc call tablet mode tablet` previews the
 tablet controls and `qs ipc call tablet mode auto` returns to hinge detection.
