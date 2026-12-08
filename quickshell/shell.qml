@@ -22,11 +22,13 @@ ShellRoot {
     settings.watchFiles: false
 
     Variants {
+        id: displays
         model: Quickshell.screens
 
         Scope {
             id: perScreen
             required property var modelData
+            readonly property var finder: island.finder
             readonly property bool primary: modelData === Quickshell.screens[0]
             readonly property bool tabletScreen: modelData === (Quickshell.screens.find(s => s.name === "eDP-1") ?? Quickshell.screens[0])
 
@@ -244,6 +246,9 @@ ShellRoot {
 
     IpcHandler {
         target: "launcher"
+        function transcript(token: string, path: string): bool {
+            return !lock.locked && displays.instances.some(display => display.finder.acceptTranscript(token, path));
+        }
         function toggle(): void {
             shell.launcherToggled("apps");
         }

@@ -37,6 +37,45 @@ IslandView {
     readonly property int rowH: touchLayout ? 52 : 42
     readonly property int visibleRows: touchLayout ? Math.max(1, Math.min(8, Math.floor((availableHeight - 76) / rowH))) : 8
 
+    readonly property bool voiceAvailable: mode === "apps" || mode === "run"
+    readonly property string voiceStage: Modes.entries["dictation:voxtype"] ?? ""
+    readonly property bool listening: voiceStage === "Listening"
+    readonly property bool voiceBusy: ["Transcribing", "Pasting"].includes(voiceStage)
+    property string voiceToken: ""
+
+    function acceptTranscript(token, path) {
+        const prefix = Quickshell.env("XDG_RUNTIME_DIR") + "/voxtype/finder-";
+        if (!active || !voiceAvailable || !voiceToken || token !== voiceToken
+                || !path.startsWith(prefix) || !/^[a-z0-9_]+$/.test(path.slice(prefix.length)))
+            return false;
+        transcriptFile.path = path;
+        const transcript = transcriptFile.text().trim().replace(/[\r\n]+/g, " ");
+        transcriptFile.path = "";
+        voiceToken = "";
+        if (!transcript)
+            return false;
+        const position = input.selectionStart;
+        input.remove(position, input.selectionEnd);
+        input.insert(position, transcript);
+        input.forceActiveFocus();
+        return true;
+    }
+
+    FileView {
+        id: transcriptFile
+        blockLoading: true
+        blockAllReads: true
+        printErrors: false
+    }
+
+    Process {
+        id: dictate
+        onExited: code => {
+            if (code !== 0)
+                root.voiceToken = "";
+        }
+    }
+
     readonly property var req: Picker.request
     // the network waiting for its password (wifi mode)
     property var wifiAsk: null
@@ -279,6 +318,7 @@ IslandView {
 
     function reset() {
         answered = false;
+        voiceToken = "";
         wifiAsk = null;
         query = "";
         input.text = "";
@@ -347,8 +387,8 @@ IslandView {
             anchors {
                 left: promptLabel.visible ? promptLabel.right : mark.right
                 leftMargin: 14
-                right: parent.right
-                rightMargin: 22
+                right: talk.visible ? talk.left : parent.right
+                rightMargin: talk.visible ? 10 : 22
                 verticalCenter: parent.verticalCenter
             }
             color: Theme.ink
@@ -393,6 +433,51 @@ IslandView {
                     return;
                 }
                 event.accepted = true;
+            }
+        }
+
+        Item {
+            id: talk
+            visible: root.voiceAvailable
+            enabled: !root.voiceBusy && !dictate.running
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            width: talkLabel.implicitWidth + 18
+            height: 44
+
+            Accessible.role: Accessible.Button
+            Accessible.name: talkLabel.text
+            Accessible.onPressAction: if (enabled) startOrStop()
+
+            function startOrStop() {
+                if (!root.listening)
+                    root.voiceToken = Date.now() + "-" + Math.floor(Math.random() * 1000000000);
+                input.forceActiveFocus();
+                dictate.exec([Quickshell.shellDir + "/bin/dictate", "finder", root.voiceToken]);
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.topMargin: 7
+                anchors.bottomMargin: 7
+                radius: 15
+                color: gesture.pressed || hover.hovered ? Theme.shade : "transparent"
+                border.width: 1
+                border.color: Theme.hairline
+            }
+            Text {
+                id: talkLabel
+                anchors.centerIn: parent
+                text: root.listening ? "Stop listening" : root.voiceBusy ? "Transcribing…" : "Tap to talk"
+                color: root.listening ? Theme.leaf : root.voiceBusy ? Theme.sand : Theme.inkDim
+                font.family: Theme.mono
+                font.pixelSize: Theme.textSm
+            }
+            HoverHandler { id: hover }
+            TapHandler {
+                id: gesture
+                onTapped: talk.startOrStop()
             }
         }
     }

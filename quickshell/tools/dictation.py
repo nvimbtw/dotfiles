@@ -7,6 +7,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 HOME = Path.home()
@@ -43,6 +44,14 @@ def paste(window):
                'window="address:' + address + '"})')
     if run('hyprctl', 'dispatch', command) != 'ok':
         raise RuntimeError('Hyprland paste failed; transcript remains on clipboard')
+
+
+def insert_in_finder(token):
+    transcript = subprocess.check_output(['wl-paste', '--no-newline'], timeout=3)
+    with tempfile.NamedTemporaryFile(dir=RUNTIME, prefix='finder-') as result:
+        result.write(transcript)
+        result.flush()
+        return run('qs', 'ipc', 'call', 'launcher', 'transcript', token, result.name) == 'true'
 
 
 def same_window(origin, window):
@@ -131,8 +140,13 @@ def supervise():
                     if outcome == 'ok' and result.get('chars', 0) > 0:
                         mark('Pasting')
                         try:
-                            current = json.loads(run('hyprctl', '-j', 'activewindow'))
-                            if same_window(origin, current):
+                            if origin.get('finder'):
+                                if insert_in_finder(origin['finder']):
+                                    next_label = 'Pasted'
+                                else:
+                                    subprocess.run(['notify-send', 'Dictation ready', 'Transcript copied'])
+                                    next_label = 'Ready'
+                            elif same_window(origin, json.loads(run('hyprctl', '-j', 'activewindow'))):
                                 paste(origin)
                                 next_label = 'Pasted'
                             else:

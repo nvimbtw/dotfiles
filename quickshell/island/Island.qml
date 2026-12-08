@@ -25,6 +25,7 @@ Item {
     property bool tabletLayout: false
     property real availableHeight: 520
     property real availableWidth: 580
+    property alias finder: launcherView
     property bool launcherOpen: false
     property string finderMode: "apps"   // apps | windows | pick
     property bool playerOpen: false
