@@ -56,10 +56,28 @@ hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 2.4, bezier = "le
 -- Border colour: a quiet cross-fade as focus moves.
 hl.animation({ leaf = "border", enabled = true, speed = 3, bezier = "quiet" })
 
--- Workspaces: sideways, in the direction of travel.
-hl.animation({ leaf = "workspaces", enabled = true, speed = 6, spring = "glide", style = "slidefade 18%" })
-hl.animation({ leaf = "workspacesIn", enabled = true, speed = 6, spring = "glide", style = "slidefade 18%" })
-hl.animation({ leaf = "workspacesOut", enabled = true, speed = 6, spring = "glide", style = "slidefade 18%" })
+-- Workspaces share the same travel distance and easing on either axis.
+local function workspace_animation(style)
+    for _, leaf in ipairs({ "workspaces", "workspacesIn", "workspacesOut" }) do
+        hl.animation({ leaf = leaf, enabled = true, speed = 6, spring = "glide", style = style .. " 18%" })
+    end
+end
+
+workspace_animation("slidefade")
+
+function marble_tablet_workspace_step(workspace, upward)
+    -- Hyprland samples the style when it starts the animation. Restore the
+    -- ordinary style in this dispatch so other workspace changes keep it.
+    workspace_animation(upward and "slidefadevert bottom" or "slidefadevert top")
+    local ok, err = pcall(function()
+        hl.dispatch(hl.dsp.focus({ workspace = workspace }))
+    end)
+    workspace_animation("slidefade")
+    if not ok then
+        error(err)
+    end
+end
+
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 6, spring = "settle", style = "slidefade 10%" })
 
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 4, spring = "glide" })
