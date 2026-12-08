@@ -31,6 +31,10 @@ Singleton {
         proc.running = true;
     }
 
+    function set(percent) {
+        step(percent + "%");
+    }
+
     FileView { id: cur; path: root.dir + "brightness"; blockLoading: true }
     FileView { id: mx; path: root.dir + "max_brightness"; blockLoading: true }
 
@@ -50,7 +54,7 @@ Singleton {
             root.step("5%-");
         }
         function set(percent: int): void {
-            root.step(percent + "%");
+            root.set(percent);
         }
     }
 }

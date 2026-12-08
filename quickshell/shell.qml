@@ -55,6 +55,7 @@ ShellRoot {
                     onWorkspacesRequested: {
                         const open = !workspaceMenu.visible;
                         settingsMenu.visible = false;
+                        levelsMenu.visible = false;
                         island.closeAll();
                         workspaceMenu.visible = open;
                     }
@@ -119,6 +120,7 @@ ShellRoot {
                     onLauncherOpenChanged: if (launcherOpen) {
                         workspaceMenu.visible = false;
                         settingsMenu.visible = false;
+                        levelsMenu.visible = false;
                     }
                     availableWidth: islandWin.width - 24
                 }
@@ -164,6 +166,15 @@ ShellRoot {
                 screen: perScreen.modelData
                 tabletScreen: perScreen.tabletScreen
                 settingsOpen: settingsMenu.visible
+                levelsOpen: levelsMenu.visible
+                onLockRequested: lock.lock()
+                onLevelsRequested: {
+                    const open = !levelsMenu.visible;
+                    workspaceMenu.visible = false;
+                    settingsMenu.visible = false;
+                    island.closeAll();
+                    levelsMenu.visible = open;
+                }
                 onVoiceRequested: {
                     if (perScreen.finder.active && perScreen.finder.voiceAvailable)
                         perScreen.finder.toggleVoice();
@@ -173,6 +184,7 @@ ShellRoot {
                 onSettingsRequested: {
                     const open = !settingsMenu.visible;
                     workspaceMenu.visible = false;
+                    levelsMenu.visible = false;
                     island.closeAll();
                     settingsMenu.visible = open;
                 }
@@ -210,7 +222,20 @@ ShellRoot {
                     id: tabletSettings
                     anchors.fill: parent
                     onCloseRequested: settingsMenu.visible = false
-                    onLockRequested: lock.lock()
+                }
+            }
+
+            TabletMenu {
+                id: levelsMenu
+                visible: false
+                right: true
+                screen: perScreen.modelData
+                implicitWidth: 290
+                implicitHeight: tabletLevels.implicitHeight + Theme.gutter * 2
+
+                TabletLevels {
+                    id: tabletLevels
+                    anchors.fill: parent
                 }
             }
 
@@ -220,12 +245,14 @@ ShellRoot {
                     if (!Tablet.active) {
                         workspaceMenu.visible = false;
                         settingsMenu.visible = false;
+                        levelsMenu.visible = false;
                     }
                 }
                 function onLockedChanged() {
                     if (Tablet.locked) {
                         workspaceMenu.visible = false;
                         settingsMenu.visible = false;
+                        levelsMenu.visible = false;
                     }
                 }
             }

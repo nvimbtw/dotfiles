@@ -186,8 +186,9 @@ on PATH or in `~/.local/bin`.
 Folding the ExpertBook switches Marble to its tablet controls. The island
 briefly shows the mode at its usual height. Tap the island for Apps, the
 workspace numeral for Workspaces, or use the right-side bar for the
-screenshot button, on-screen keyboard, Voxtype, and tablet settings. Drag
-the textured grip below those shortcuts up or down to switch to the next or previous workspace with a vertical slide.
+screenshot button, on-screen keyboard, Voxtype, rotation lock, brightness
+and volume, and tablet settings. Hold the lock icon to lock the session.
+Drag the textured grip below those shortcuts up or down to switch to the next or previous workspace with a vertical slide.
 In Workspaces, tap a workspace to switch
 there, or tap **Move** beside a window and choose an existing workspace or
 **New workspace**. **Go there** on the island follows a move.
@@ -195,6 +196,5 @@ there, or tap **Move** beside a window and choose an existing workspace or
 The on-screen keyboard uses `wtype` (the Arch package or a copy in
 `~/.local/bin`). Tap the password field on the session lock to type there.
 Voxtype dictates into Finder when it is open and into the focused app otherwise.
-Tablet settings include rotation lock, the session lock, and mode
-overrides. From a terminal, `qs ipc call tablet mode tablet` previews the
+Tablet settings contains the mode override. From a terminal, `qs ipc call tablet mode tablet` previews the
 tablet controls and `qs ipc call tablet mode auto` returns to hinge detection.

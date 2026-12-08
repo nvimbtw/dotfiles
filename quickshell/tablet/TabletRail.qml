@@ -10,11 +10,14 @@ PanelWindow {
 
     property bool tabletScreen: false
     property bool settingsOpen: false
+    property bool levelsOpen: false
     readonly property string voiceStage: Modes.entries["dictation:voxtype"] ?? ""
     readonly property bool listening: voiceStage === "Listening"
     readonly property bool transcribing: ["Transcribing", "Pasting"].includes(voiceStage)
     signal voiceRequested
     signal settingsRequested
+    signal levelsRequested
+    signal lockRequested
 
     anchors {
         top: true
@@ -40,7 +43,7 @@ PanelWindow {
         id: shortcuts
         anchors.horizontalCenter: parent.horizontalCenter
         // Keep the controls under the same finger when the keyboard opens.
-        y: Math.max(0, Math.min(((rail.screen?.height ?? parent.height) - Theme.barHeight - height) / 2 - 40,
+        y: Math.max(0, Math.min(((rail.screen?.height ?? parent.height) - Theme.barHeight) / 2 + 125 - height,
                                 parent.height - height))
         width: parent.width
         spacing: 4
@@ -64,6 +67,25 @@ PanelWindow {
             accent: rail.listening ? Theme.leaf : Theme.sand
             enabled: !rail.transcribing
             onTriggered: rail.voiceRequested()
+        }
+        RailButton {
+            glyph: "⟳"
+            label: Tablet.rotationLocked ? "Unlock rotation" : "Lock rotation"
+            selected: Tablet.rotationLocked
+            enabled: Tablet.canRotate
+            onTriggered: Tablet.rotationLocked = !Tablet.rotationLocked
+        }
+        RailButton {
+            glyph: "󰒓"
+            label: "Brightness and volume"
+            selected: rail.levelsOpen
+            onTriggered: rail.levelsRequested()
+        }
+        RailButton {
+            glyph: "󰌾"
+            label: "Hold to lock screen"
+            holdToTrigger: true
+            onTriggered: rail.lockRequested()
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -90,21 +112,19 @@ PanelWindow {
             readonly property int workspaceIndex: workspaces.findIndex(workspace => workspace.id === workspaceId)
             readonly property int threshold: 32
             property real distance: 0
-            readonly property bool held: hold.pressed || drag.active
-            readonly property real pull: Math.min(1, Math.abs(distance) / (threshold * 2))
-            property real twinklePhase: 0
-            property real shimmer: held ? 0.18 + 0.77 * pull : 0
+            property point spot: Qt.point(width / 2, height / 2)
+            property real illumination: drag.active || contact.active ? 1 : hover.hovered ? 0.55 : 0
 
-            Behavior on shimmer {
-                NumberAnimation { duration: Theme.base; easing.type: Easing.OutCubic }
+            Binding {
+                target: grip
+                property: "spot"
+                when: drag.active || contact.active || hover.hovered
+                value: drag.active ? drag.centroid.position : contact.active ? contact.point.position : hover.point.position
+                restoreMode: Binding.RestoreNone
             }
 
-            // Integrate the speed so changing direction or easing back to
-            // center never restarts the highlights.
-            FrameAnimation {
-                running: rail.visible && grip.held
-                onTriggered: grip.twinklePhase = (grip.twinklePhase
-                    + Math.min(frameTime, 0.05) * (0.13 + 2.67 * grip.pull)) % 1
+            Behavior on illumination {
+                NumberAnimation { duration: Theme.base; easing.type: Easing.OutCubic }
             }
 
             function step(direction) {
@@ -117,7 +137,7 @@ PanelWindow {
             }
 
             width: parent.width
-            height: 110
+            height: 126
             enabled: workspaces.length > 1
 
             Accessible.role: Accessible.Slider
@@ -130,24 +150,16 @@ PanelWindow {
                 id: thumb
                 anchors.centerIn: parent
                 width: 23
-                height: 88
+                height: 104
                 radius: 5
-                color: drag.active ? Theme.sunk : Theme.raised
+                color: Theme.raised
                 border.width: 1
-                border.color: Math.abs(grip.distance) >= grip.threshold ? Theme.primary : Theme.hairline
+                border.color: Theme.hairline
                 opacity: grip.enabled ? 1 : 0.45
-
-                transform: Translate {
-                    y: Math.max(-13, Math.min(13, grip.distance * 0.32))
-                    Behavior on y {
-                        enabled: !drag.active
-                        SpringAnimation { spring: Theme.springK; damping: Theme.springDamping }
-                    }
-                }
 
                 // Offset every other row, with small variations in the ink.
                 Repeater {
-                    model: 90
+                    model: 110
                     Rectangle {
                         required property int index
                         readonly property int row: Math.floor(index / 5)
@@ -157,36 +169,25 @@ PanelWindow {
                         height: 1
                         readonly property real ink: 0.18 + ((index * 7) % 5) * 0.08
                         readonly property real glint: {
-                            if (grip.shimmer <= 0)
+                            if (grip.illumination <= 0)
                                 return 0;
-                            const phase = grip.twinklePhase + (index * 37 % 89) / 89;
-                            return grip.shimmer * Math.pow((1 + Math.cos(phase * 2 * Math.PI)) / 2, 8);
+                            const dx = thumb.x + x + width / 2 - grip.spot.x;
+                            const dy = thumb.y + y + height / 2 - grip.spot.y;
+                            const falloff = Math.max(0, 1 - Math.hypot(dx, dy) / 30);
+                            return grip.illumination * falloff * falloff;
                         }
                         color: Qt.tint(index % 4 === 0 ? Theme.inkDim : Theme.edgeStrong,
                             Theme.alpha(Theme.primary, glint))
                         opacity: ink + (1 - ink) * glint
                     }
                 }
-
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 3
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            width: 9
-                            height: 1
-                            color: drag.active ? Theme.primary : Theme.muted
-                        }
-                    }
-                }
             }
 
-            HoverHandler { cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
-            TapHandler {
-                id: hold
-                gesturePolicy: TapHandler.DragThreshold
+            HoverHandler {
+                id: hover
+                cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             }
+            PointHandler { id: contact }
             DragHandler {
                 id: drag
                 target: null
@@ -214,6 +215,7 @@ PanelWindow {
         required property string glyph
         required property string label
         property bool selected: false
+        property bool holdToTrigger: false
         property color accent: Theme.primary
         signal triggered
 
@@ -236,12 +238,15 @@ PanelWindow {
             font.family: Theme.icons
             font.pixelSize: 17
             color: button.selected ? button.accent : Theme.inkDim
+            opacity: button.enabled ? 1 : 0.4
         }
 
         HoverHandler { id: hover }
         TapHandler {
             id: tap
-            onTapped: button.triggered()
+            longPressThreshold: 0.7
+            onTapped: if (!button.holdToTrigger) button.triggered()
+            onLongPressed: if (button.holdToTrigger) button.triggered()
         }
     }
 }

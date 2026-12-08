@@ -7,7 +7,6 @@ ColumnLayout {
     id: settings
 
     signal closeRequested
-    signal lockRequested
     spacing: 8
 
     Text {
@@ -29,29 +28,6 @@ ColumnLayout {
                     Tablet.changeMode(modelData[1]);
                     settings.closeRequested();
                 }
-            }
-        }
-    }
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-        color: Theme.hairline
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        TabletButton {
-            label: Tablet.rotationLocked ? "Rotation locked" : "Auto-rotate"
-            selected: Tablet.rotationLocked
-            Layout.fillWidth: true
-            enabled: Tablet.active && Tablet.canRotate
-            onTapped: Tablet.rotationLocked = !Tablet.rotationLocked
-        }
-        TabletButton {
-            label: "Lock screen"
-            Layout.fillWidth: true
-            onTapped: {
-                settings.closeRequested();
-                settings.lockRequested();
             }
         }
     }
