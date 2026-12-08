@@ -163,6 +163,12 @@ PanelWindow {
             x: parent.width - width
             width: rail.contextOpen ? rail.implicitWidth : parent.width
             height: 126
+            opacity: Tablet.searchKeyboard ? 0 : 1
+            enabled: !Tablet.searchKeyboard
+
+            Behavior on opacity {
+                NumberAnimation { duration: Theme.fast }
+            }
 
             Accessible.role: Accessible.Slider
             Accessible.name: "Switch workspaces"

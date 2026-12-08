@@ -25,32 +25,19 @@ IslandView {
     implicitHeight: 72 + Math.min(rows.length, Math.max(1, Math.floor((availableHeight - 80) / 46)), 7) * 46
 
     function push(title, items) {
-        pages = [...pages, {title, items, index: Math.max(0, items.findIndex(item => item.active))}];
+        pages = [...pages, {title, items, index: Math.max(0, items.findIndex(item => item.search || item.active))}];
     }
 
-    function open(window) {
-        target = window;
+    function open() {
+        target = null;
         pages = [];
         status = "Loading…";
-        if (!window) {
-            fallback();
-            return;
-        }
-        const app = window.lastIpcObject?.class ?? "";
-        if (app.toLowerCase() !== "chromium" && !/ghostty|kitty|foot|wezterm|alacritty|terminal|konsole/i.test(app)) {
-            fallback();
-            return;
-        }
-        query.exec(command("list"));
+        query.exec(["python3", Quickshell.shellDir + "/tools/tablet-context.py", "current"]);
     }
 
     function command(operation, action) {
-        const address = String(target.address).replace(/^0x/, "");
-        const args = ["python3", Quickshell.shellDir + "/tools/tablet-context.py", operation,
-            String(target.lastIpcObject?.pid ?? 0), (target.lastIpcObject?.class ?? "").toLowerCase(), "0x" + address];
-        if (action !== undefined)
-            args.push(action);
-        return args;
+        return ["python3", Quickshell.shellDir + "/tools/tablet-context.py", operation,
+            String(target.pid), target.app, target.address, action];
     }
 
     function fallback() {
@@ -98,6 +85,7 @@ IslandView {
                 player?.previous();
             closeRequested();
         } else if (target && item.action) {
+            actionProcess.opensKeyboard = !!item.search;
             actionProcess.exec(command("select", item.action));
         } else {
             enter(item);
@@ -109,7 +97,8 @@ IslandView {
     Connections {
         target: Hyprland
         function onActiveToplevelChanged() {
-            if (menu.active && Hyprland.activeToplevel !== menu.target)
+            const address = Hyprland.activeToplevel?.address;
+            if (menu.active && menu.target && (!address || String(address).replace(/^0x/, "") !== menu.target.address.slice(2)))
                 menu.closeRequested();
         }
     }
@@ -122,8 +111,9 @@ IslandView {
                     return;
                 try {
                     const data = JSON.parse(text);
-                    if (data)
-                        menu.push(data.title, data.items);
+                    menu.target = data?.target ?? null;
+                    if (data?.page)
+                        menu.push(data.page.title, data.page.items);
                     else
                         menu.fallback();
                 } catch (e) {
@@ -139,11 +129,14 @@ IslandView {
 
     Process {
         id: actionProcess
+        property bool opensKeyboard: false
         onExited: (code, state) => {
             if (!menu.active)
                 return;
             if (code === 0 && state === 0) {
                 menu.closeRequested();
+                if (opensKeyboard && Tablet.active && !Tablet.locked)
+                    Tablet.openSearchKeyboard();
             } else {
                 menu.pages = [];
                 menu.status = "This item is no longer available";

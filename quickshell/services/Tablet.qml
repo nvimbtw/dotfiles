@@ -11,6 +11,12 @@ Singleton {
     property string preference: "auto"
     readonly property bool active: preference === "tablet" || (preference === "auto" && posture.text().trim() === "on")
     property bool keyboardOpen: false
+    property bool searchKeyboard: false
+
+    function openSearchKeyboard() {
+        searchKeyboard = true;
+        keyboardOpen = true;
+    }
     property bool rotationLocked: false
     property bool locked: false
     property bool ready: false
@@ -58,7 +64,12 @@ Singleton {
         typing.running = true;
     }
 
-    onKeyboardOpenChanged: if (!keyboardOpen) keyQueue = []
+    onKeyboardOpenChanged: {
+        if (!keyboardOpen) {
+            keyQueue = [];
+            searchKeyboard = false;
+        }
+    }
     onLockedChanged: if (locked) keyboardOpen = false
     onActiveChanged: {
         if (!active)

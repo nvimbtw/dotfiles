@@ -174,13 +174,12 @@ ShellRoot {
                         island.contextOpen = false;
                         return;
                     }
-                    const target = Hyprland.activeToplevel;
                     workspaceMenu.visible = false;
                     settingsMenu.visible = false;
                     levelsMenu.visible = false;
                     island.closeAll();
                     island.contextOpen = true;
-                    island.contextMenu.open(target);
+                    island.contextMenu.open();
                 }
                 onContextMoved: delta => island.contextMenu.move(delta)
                 onContextEntered: island.contextMenu.enter()

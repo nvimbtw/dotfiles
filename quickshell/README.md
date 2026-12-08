@@ -213,4 +213,7 @@ Chromium offers tabs in the current window when launched with the Marble
 Chromium wrapper. Existing Chromium sessions can use previous and next tab
 until the browser is relaunched through the wrapper. The extension sends tab
 titles and IDs to Marble over a private Unix socket. If an app has no menu
-and a media player is active, the island offers playback controls.
+and a media player is active, the island offers playback controls. Select
+**Search in a new tab** in Chromium or **Search Spotify** in the Spotify
+desktop app to bring up the keyboard. The pad returns when the keyboard
+is dismissed.

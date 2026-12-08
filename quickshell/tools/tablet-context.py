@@ -83,28 +83,56 @@ def chromium(pid, request):
 
 
 def browser_menu(pid):
+    search = {"label": "Search in a new tab", "action": "search", "search": True}
     try:
         tabs = chromium(pid, {"action": "list"})["tabs"]
         if tabs:
             return {
                 "title": "Chromium · Tabs",
-                "items": [{"label": tab.get("title") or "Untitled tab", "action": str(tab["id"]),
-                           "active": tab.get("active", False)} for tab in tabs],
+                "items": [search, *[
+                    {"label": tab.get("title") or "Untitled tab", "action": str(tab["id"]),
+                     "active": tab.get("active", False)} for tab in tabs
+                ]],
             }
     except (OSError, ValueError, KeyError):
         pass
     return {"title": "Chromium · Tabs", "items": [
+        search,
         {"label": "Previous tab", "action": "previous"},
         {"label": "Next tab", "action": "next"},
     ]}
 
 
+def shortcut(address, key):
+    if not re.fullmatch(r"0x[0-9a-fA-F]+", address):
+        raise ValueError("Invalid window address")
+    expression = f'hl.dsp.send_shortcut({{mods="CTRL", key="{key}", window="address:{address}"}})'
+    if command("hyprctl", "dispatch", expression) != "ok":
+        raise ValueError("Could not send shortcut")
+
+
 def dispatch(*arguments):
+    if arguments == ("current",):
+        window = json.loads(command("hyprctl", "-j", "activewindow"))
+        if not window.get("address") or not window.get("pid"):
+            return None
+        target = {
+            "address": window["address"], "pid": window["pid"],
+            "app": window.get("class", "").lower(),
+        }
+        return {"target": target, "page": dispatch(
+            "list", str(target["pid"]), target["app"], target["address"]
+        )}
+
     mode, pid, app, address, *rest = arguments
     pid = int(pid)
     if mode == "list":
         if app == "chromium":
             return browser_menu(pid)
+        if app == "spotify":
+            return {"title": "Spotify", "items": [
+                {"label": "Search Spotify", "action": "search", "search": True},
+            ]}
         try:
             return tmux_menu(pid)
         except (OSError, subprocess.SubprocessError, ValueError):
@@ -116,13 +144,13 @@ def dispatch(*arguments):
 
     action = rest[0]
     if app == "chromium":
-        if action in ("previous", "next"):
-            key = "Prior" if action == "previous" else "Next"
-            expression = f'hl.dsp.send_shortcut({{mods="CTRL", key="{key}", window="address:{address}"}})'
-            if not re.fullmatch(r"0x[0-9a-fA-F]+", address) or command("hyprctl", "dispatch", expression) != "ok":
-                raise ValueError("Could not switch tab")
+        keys = {"search": "T", "previous": "Prior", "next": "Next"}
+        if action in keys:
+            shortcut(address, keys[action])
         elif not chromium(pid, {"action": "select", "id": int(action)}).get("ok"):
             raise ValueError("The Chromium tab changed")
+    elif app == "spotify" and action == "search":
+        shortcut(address, "K")
     else:
         tty = match_client(pid)
         if not tty or not re.fullmatch(r"\$\d+(?::@\d+(?:\.%\d+)?)?", action):
