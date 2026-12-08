@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Marble tablet tabs",
+  "version": "1.0",
+  "permissions": [
+    "tabs",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1WHW8CtOHiMzQkUJh2tnQd6qutFmFLU/wedi65/0kf0qh+bCGrcCD9fLqLDewXtB0Tiy8+Sqe+b1P0kA36bMVrSbFoMaAKKXfikd0sr3Q4+v+YGkKJqusbyVCinJhzan5aIKv91FLOEBExUtHUa9ACSFvK3E3O0uIn6WOLEXrFErsvw0ppgs4LLm1e4jb/gp3dgf1aG/F0K76kvbnqP3iRTHaktONvpu3nWX/Hlulwunb+ljdlfeDeMU5Xw0IiILsbt7tTrknphZwPI8icbyM+fbWgbGUnRbAlpwMNlzcFsPSNn5wmWgN69UxF3BdLhXYsSfojarVeUdYTXqCMkfTQIDAQAB"
+}

@@ -6,4 +6,8 @@ ROOT="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
 unset GTK_THEME
 export DCONF_PROFILE="$ROOT/chromium/dconf-profile"
 export XDG_DATA_DIRS="$ROOT/out/light/chromium/share:$ROOT/out/dark/chromium/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+tablet_tabs="$ROOT/chromium/tablet-tabs"
+if python3 "$tablet_tabs/register.py"; then
+    exec /usr/bin/chromium --gtk-version=3 --ozone-platform=wayland --load-extension="$tablet_tabs" "$@"
+fi
 exec /usr/bin/chromium --gtk-version=3 --ozone-platform=wayland "$@"

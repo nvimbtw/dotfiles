@@ -9,6 +9,13 @@ PanelWindow {
     id: rail
 
     property bool tabletScreen: false
+    property bool contextOpen: false
+    readonly property int stripWidth: 44
+    signal contextRequested
+    signal contextMoved(int delta)
+    signal contextEntered
+    signal contextBack
+    signal contextSelected
     property bool settingsOpen: false
     property bool levelsOpen: false
     readonly property string voiceStage: Modes.entries["dictation:voxtype"] ?? ""
@@ -24,28 +31,42 @@ PanelWindow {
         bottom: true
         right: true
     }
-    implicitWidth: 44
-    exclusiveZone: implicitWidth
+    implicitWidth: contextOpen ? 118 : stripWidth
+    exclusiveZone: stripWidth
     visible: tabletScreen && Tablet.active && !Tablet.locked
-    color: Theme.frame
+    color: "transparent"
     WlrLayershell.namespace: "marble-tablet-rail"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+    mask: Region {
+        item: strip
+        Region { item: rail.contextOpen ? grip : null }
+    }
+
     Rectangle {
+        id: strip
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: 1
-        color: Theme.alpha(Theme.hairline, 0.55)
+        anchors.right: parent.right
+        width: rail.stripWidth
+        color: Theme.frame
+
+        Rectangle {
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: 1
+            color: Theme.alpha(Theme.hairline, 0.55)
+        }
     }
 
     Column {
         id: shortcuts
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.right: parent.right
         // Keep the controls under the same finger when the keyboard opens.
         y: Math.max(0, Math.min(((rail.screen?.height ?? parent.height) - Theme.barHeight) / 2 + 125 - height,
                                 parent.height - height))
-        width: parent.width
+        width: rail.stripWidth
         spacing: 4
 
         RailButton {
@@ -111,6 +132,10 @@ PanelWindow {
             readonly property int workspaceIndex: workspaces.findIndex(workspace => workspace.id === workspaceId)
             readonly property int threshold: 32
             property real distance: 0
+            property real sideways: 0
+            property string axis: ""
+            property int steps: 0
+            property bool openedOnPress: false
             property point spot: Qt.point(width / 2, height / 2)
             property real illumination: drag.active || contact.active ? 1 : hover.hovered ? 0.55 : 0
 
@@ -135,34 +160,39 @@ PanelWindow {
                         "marble_tablet_workspace_step(" + target.id + ", " + (direction > 0) + ")"]);
             }
 
-            width: parent.width
+            x: parent.width - width
+            width: rail.contextOpen ? rail.implicitWidth : parent.width
             height: 126
-            enabled: workspaces.length > 1
 
             Accessible.role: Accessible.Slider
             Accessible.name: "Switch workspaces"
-            Accessible.description: "Drag up for the next workspace or down for the previous workspace"
+            Accessible.description: "Swipe to switch workspaces or hold to open app actions"
+            Accessible.onPressAction: rail.contextRequested()
             Accessible.onIncreaseAction: if (enabled) step(1)
             Accessible.onDecreaseAction: if (enabled) step(-1)
 
             Rectangle {
                 id: thumb
-                anchors.centerIn: parent
-                width: 23
+                anchors.right: parent.right
+                anchors.rightMargin: (rail.stripWidth - 23) / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: rail.contextOpen ? 96 : 23
                 height: 104
+                clip: true
+                Behavior on width { NumberAnimation { duration: Theme.base; easing.type: Easing.OutCubic } }
                 radius: 5
                 color: Theme.raised
                 border.width: 1
                 border.color: Theme.hairline
-                opacity: grip.enabled ? 1 : 0.45
 
                 // Offset every other row, with small variations in the ink.
                 Repeater {
-                    model: 110
+                    model: 22 * 29
                     Rectangle {
                         required property int index
-                        readonly property int row: Math.floor(index / 5)
-                        x: 4 + (index % 5) * 3 + (row % 2)
+                        readonly property int row: Math.floor(index / 29)
+                        x: thumb.width - 6 - (index % 29) * 3 - (row % 2)
+                        visible: x >= 4
                         y: 9 + row * 4
                         width: index % 7 === 0 ? 2 : 1
                         height: 1
@@ -187,21 +217,74 @@ PanelWindow {
                 cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             }
             PointHandler { id: contact }
+            TapHandler {
+                longPressThreshold: 0.5
+                onPressedChanged: if (pressed) grip.openedOnPress = false
+                onLongPressed: {
+                    grip.openedOnPress = true;
+                    rail.contextRequested();
+                }
+                onTapped: if (rail.contextOpen && !grip.openedOnPress) rail.contextSelected()
+            }
+            WheelHandler {
+                enabled: rail.contextOpen
+                orientation: Qt.Vertical
+                onWheel: event => rail.contextMoved(event.angleDelta.y > 0 ? -1 : 1)
+            }
+            WheelHandler {
+                enabled: rail.contextOpen
+                orientation: Qt.Horizontal
+                onWheel: event => {
+                    if (event.angleDelta.x > 0)
+                        rail.contextEntered();
+                    else
+                        rail.contextBack();
+                }
+            }
             DragHandler {
                 id: drag
                 target: null
-                xAxis.enabled: false
+                xAxis.enabled: rail.contextOpen
                 dragThreshold: 7
 
-                onActiveTranslationChanged: if (active) grip.distance = activeTranslation.y
+                onActiveTranslationChanged: {
+                    if (!active)
+                        return;
+                    const x = activeTranslation.x;
+                    const y = activeTranslation.y;
+                    grip.distance = y;
+                    grip.sideways = x;
+                    if (!rail.contextOpen)
+                        return;
+                    if (!grip.axis && Math.max(Math.abs(x), Math.abs(y)) >= 12)
+                        grip.axis = Math.abs(x) > Math.abs(y) ? "horizontal" : "vertical";
+                    if (grip.axis === "vertical") {
+                        const steps = Math.trunc(y / 36);
+                        if (steps !== grip.steps) {
+                            rail.contextMoved(steps - grip.steps);
+                            grip.steps = steps;
+                        }
+                    }
+                }
                 onGrabChanged: (transition, point) => {
                     if (transition === PointerDevice.UngrabExclusive) {
-                        const distance = grip.distance;
+                        if (rail.contextOpen) {
+                            const x = grip.sideways;
+                            if (grip.axis === "horizontal" && Math.abs(x) >= 12) {
+                                if (x > 0)
+                                    rail.contextEntered();
+                                else
+                                    rail.contextBack();
+                            }
+                        } else if (Math.abs(grip.distance) >= grip.threshold && !grip.openedOnPress) {
+                            grip.step(grip.distance < 0 ? 1 : -1);
+                        }
+                    }
+                    if (transition === PointerDevice.UngrabExclusive || transition === PointerDevice.CancelGrabExclusive) {
                         grip.distance = 0;
-                        if (Math.abs(distance) >= grip.threshold)
-                            grip.step(distance < 0 ? 1 : -1);
-                    } else if (transition === PointerDevice.CancelGrabExclusive) {
-                        grip.distance = 0;
+                        grip.sideways = 0;
+                        grip.axis = "";
+                        grip.steps = 0;
                     }
                 }
             }

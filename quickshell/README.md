@@ -200,3 +200,17 @@ field on the session lock to type there.
 Voxtype dictates into Finder when it is open and into the focused app otherwise.
 Tablet settings contains the mode override. From a terminal, `qs ipc call tablet mode tablet` previews the
 tablet controls and `qs ipc call tablet mode auto` returns to hinge detection.
+
+
+Hold the workspace pad to open app actions in the island. The pad widens
+inward, and lifting your finger leaves the menu open. Swipe up or down to
+highlight an item, right to open its submenu, and left to go back. Tap the
+pad to select. A regular vertical swipe still switches workspaces when the
+menu is closed.
+
+A terminal with an attached tmux client offers sessions, windows, and panes.
+Chromium offers tabs in the current window when launched with the Marble
+Chromium wrapper. Existing Chromium sessions can use previous and next tab
+until the browser is relaunched through the wrapper. The extension sends tab
+titles and IDs to Marble over a private Unix socket. If an app has no menu
+and a media player is active, the island offers playback controls.

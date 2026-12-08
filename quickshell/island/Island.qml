@@ -26,6 +26,8 @@ Item {
     property real availableHeight: 520
     property real availableWidth: 580
     property alias finder: launcherView
+    property bool contextOpen: false
+    property alias contextMenu: contextView
     property bool launcherOpen: false
     property string finderMode: "apps"   // apps | windows | pick
     property bool playerOpen: false
@@ -34,7 +36,7 @@ Item {
     property bool budsNews: false        // a device just connected
     property bool privacyNews: false     // something just started listening/watching
     property bool privacyPeek: false     // the pointer is on the privacy dots
-    readonly property bool expanded: kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot" || (kind === "tablet" && Tablet.destination > 0)
+    readonly property bool expanded: kind === "context" || kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot" || (kind === "tablet" && Tablet.destination > 0)
     readonly property bool wantsKeyboard: kind === "launcher"
 
     readonly property var candidates: [
@@ -57,7 +59,7 @@ Item {
     onPeersChanged: {
         if (!peers.includes(preferred)) preferred = peers[0] ?? "";
     }
-    readonly property string control: launcherOpen ? "launcher" : playerOpen ? "player"
+    readonly property string control: contextOpen ? "context" : launcherOpen ? "launcher" : playerOpen ? "player"
         : timerOpen && Timers.active ? "timerCard"
         : ["choice", "applying", "confirm"].includes(Activity.phase) ? "hdmi" : ""
     readonly property string kind: control || (showTabletStatus && !Tablet.locked && Tablet.message ? "tablet" : "")
@@ -86,6 +88,7 @@ Item {
 
     readonly property var views: ({
             tablet: tabletView,
+            context: contextView,
             hdmi: hdmiView, docker: dockerView, git: gitView,
             idle: idleView,
             media: mediaView,
@@ -165,12 +168,14 @@ Item {
     }
 
     function closeAll() {
+        contextOpen = false;
         launcherOpen = false;
         playerOpen = false;
         timerOpen = false;
         Media.pinned = null;
     }
     function toggleLauncher(mode) {
+        contextOpen = false;
         mode = mode || "apps";
         playerOpen = false;
         if (launcherOpen && finderMode === mode && mode !== "pick") {
@@ -187,6 +192,7 @@ Item {
         launcherOpen = true;
     }
     function togglePlayer() {
+        contextOpen = false;
         launcherOpen = false;
         playerOpen = !playerOpen;
         Media.pinned = playerOpen ? Media.player : null;
@@ -656,6 +662,13 @@ Item {
             id: playerView
             active: island.kind === "player"
             onCloseRequested: island.togglePlayer()
+        }
+        ContextMenu {
+            id: contextView
+            active: island.kind === "context"
+            availableWidth: island.availableWidth
+            availableHeight: island.availableHeight - 4
+            onCloseRequested: island.contextOpen = false
         }
         Finder {
             id: launcherView

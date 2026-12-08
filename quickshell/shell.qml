@@ -81,7 +81,7 @@ ShellRoot {
                 WlrLayershell.layer: perScreen.touchMode ? WlrLayer.Overlay : WlrLayer.Top
                 WlrLayershell.keyboardFocus: island.wantsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-                readonly property bool catching: island.launcherOpen || island.playerOpen || island.timerOpen
+                readonly property bool catching: island.contextOpen || island.launcherOpen || island.playerOpen || island.timerOpen
                 mask: catching ? everything : onlyIsland
                 Region {
                     id: onlyIsland
@@ -168,6 +168,24 @@ ShellRoot {
                 tabletScreen: perScreen.tabletScreen
                 settingsOpen: settingsMenu.visible
                 levelsOpen: levelsMenu.visible
+                contextOpen: island.contextOpen
+                onContextRequested: {
+                    if (island.contextOpen) {
+                        island.contextOpen = false;
+                        return;
+                    }
+                    const target = Hyprland.activeToplevel;
+                    workspaceMenu.visible = false;
+                    settingsMenu.visible = false;
+                    levelsMenu.visible = false;
+                    island.closeAll();
+                    island.contextOpen = true;
+                    island.contextMenu.open(target);
+                }
+                onContextMoved: delta => island.contextMenu.move(delta)
+                onContextEntered: island.contextMenu.enter()
+                onContextBack: island.contextMenu.back()
+                onContextSelected: island.contextMenu.choose()
                 onLockRequested: lock.lock()
                 onLevelsRequested: {
                     const open = !levelsMenu.visible;
@@ -195,7 +213,7 @@ ShellRoot {
                 id: keyboardPanel
                 screen: perScreen.modelData
                 tabletScreen: perScreen.tabletScreen
-                railWidth: tabletRail.visible ? tabletRail.implicitWidth : 0
+                railWidth: tabletRail.visible ? tabletRail.stripWidth : 0
             }
 
             TabletMenu {
@@ -245,6 +263,7 @@ ShellRoot {
                 target: Tablet
                 function onActiveChanged() {
                     if (!Tablet.active) {
+                        island.contextOpen = false;
                         workspaceMenu.visible = false;
                         settingsMenu.visible = false;
                         levelsMenu.visible = false;
@@ -252,6 +271,7 @@ ShellRoot {
                 }
                 function onLockedChanged() {
                     if (Tablet.locked) {
+                        island.contextOpen = false;
                         workspaceMenu.visible = false;
                         settingsMenu.visible = false;
                         levelsMenu.visible = false;
