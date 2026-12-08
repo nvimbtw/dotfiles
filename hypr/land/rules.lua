@@ -33,8 +33,13 @@ hl.window_rule({
 -- opaque now, so nothing is blurred either.
 -- Lower order values are drawn last. Keep the island over the bar when
 -- both surfaces move to the overlay layer, and new menus over the island.
-local layer_order = { ["marble-island"] = -1, ["marble-keyboard"] = -2, ["marble-tablet-menu"] = -2 }
-for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray", "marble-stats", "marble-keyboard", "marble-tablet-menu" }) do
+local layer_order = {
+    ["marble-island"] = -1,
+    ["marble-tablet-rail"] = -2,
+    ["marble-keyboard"] = -3,
+    ["marble-tablet-menu"] = -3,
+}
+for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray", "marble-stats", "marble-keyboard", "marble-tablet-menu", "marble-tablet-rail" }) do
     hl.layer_rule({
         name    = ns .. "-still",
         match   = { namespace = "^" .. ns .. "$" },

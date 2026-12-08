@@ -52,19 +52,12 @@ ShellRoot {
                     onTrayRequested: tray.toggle()
                     touchMode: perScreen.touchMode
                     workspacesOpen: workspaceMenu.visible
-                    onTabletRequested: {
-                        const open = !settingsMenu.visible;
-                        workspaceMenu.visible = false;
-                        island.closeAll();
-                        settingsMenu.visible = open;
-                    }
                     onWorkspacesRequested: {
                         const open = !workspaceMenu.visible;
                         settingsMenu.visible = false;
                         island.closeAll();
                         workspaceMenu.visible = open;
                     }
-                    onKeyboardRequested: Tablet.keyboardOpen = !Tablet.keyboardOpen
                 }
             }
 
@@ -164,6 +157,24 @@ ShellRoot {
                         if (perScreen.primary)
                             island.togglePlayer();
                     }
+                }
+            }
+
+            TabletRail {
+                screen: perScreen.modelData
+                tabletScreen: perScreen.tabletScreen
+                settingsOpen: settingsMenu.visible
+                onVoiceRequested: {
+                    if (perScreen.finder.active && perScreen.finder.voiceAvailable)
+                        perScreen.finder.toggleVoice();
+                    else
+                        Quickshell.execDetached([Quickshell.shellDir + "/bin/dictate"]);
+                }
+                onSettingsRequested: {
+                    const open = !settingsMenu.visible;
+                    workspaceMenu.visible = false;
+                    island.closeAll();
+                    settingsMenu.visible = open;
                 }
             }
 

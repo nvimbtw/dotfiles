@@ -43,6 +43,15 @@ IslandView {
     readonly property bool voiceBusy: ["Transcribing", "Pasting"].includes(voiceStage)
     property string voiceToken: ""
 
+    function toggleVoice() {
+        if (!active || !voiceAvailable || voiceBusy || dictate.running)
+            return;
+        if (!listening)
+            voiceToken = Date.now() + "-" + Math.floor(Math.random() * 1000000000);
+        input.forceActiveFocus();
+        dictate.exec([Quickshell.shellDir + "/bin/dictate", "finder", voiceToken]);
+    }
+
     function acceptTranscript(token, path) {
         const prefix = Quickshell.env("XDG_RUNTIME_DIR") + "/voxtype/finder-";
         if (!active || !voiceAvailable || !voiceToken || token !== voiceToken
@@ -448,14 +457,7 @@ IslandView {
 
             Accessible.role: Accessible.Button
             Accessible.name: talkLabel.text
-            Accessible.onPressAction: if (enabled) startOrStop()
-
-            function startOrStop() {
-                if (!root.listening)
-                    root.voiceToken = Date.now() + "-" + Math.floor(Math.random() * 1000000000);
-                input.forceActiveFocus();
-                dictate.exec([Quickshell.shellDir + "/bin/dictate", "finder", root.voiceToken]);
-            }
+            Accessible.onPressAction: if (enabled) root.toggleVoice()
 
             Rectangle {
                 anchors.fill: parent
@@ -477,7 +479,7 @@ IslandView {
             HoverHandler { id: hover }
             TapHandler {
                 id: gesture
-                onTapped: talk.startOrStop()
+                onTapped: root.toggleVoice()
             }
         }
     }

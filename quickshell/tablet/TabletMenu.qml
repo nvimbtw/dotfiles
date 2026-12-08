@@ -10,12 +10,12 @@ PanelWindow {
     default property alias content: frame.data
 
     anchors {
-        top: true
+        top: !menu.right
         left: !menu.right
         right: menu.right
     }
     margins {
-        top: 4
+        top: menu.right ? 0 : 4
         left: menu.right ? 0 : Theme.gutter
         right: menu.right ? Theme.gutter : 0
     }

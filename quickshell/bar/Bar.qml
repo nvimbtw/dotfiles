@@ -14,9 +14,7 @@ Rectangle {
     id: bar
 
     signal trayRequested
-    signal tabletRequested
     signal workspacesRequested
-    signal keyboardRequested
     property bool touchMode: false
     property bool workspacesOpen: false
 
@@ -141,32 +139,6 @@ Rectangle {
             implicitWidth: 1
             implicitHeight: 12
             color: Theme.hairline
-        }
-
-        RailItem {
-            visible: bar.touchMode
-            icon: "󰌌"
-            tone: Tablet.keyboardOpen ? Theme.primary : Theme.inkDim
-            label: ""
-            hitWidth: 44
-            hitHeight: Theme.barHeight
-            Accessible.role: Accessible.Button
-            Accessible.name: Tablet.keyboardOpen ? "Hide keyboard" : "Show keyboard"
-            Accessible.onPressAction: bar.keyboardRequested()
-            onClicked: bar.keyboardRequested()
-        }
-
-        RailItem {
-            visible: bar.touchMode
-            icon: "󰓶"
-            label: ""
-            tone: Theme.inkDim
-            hitWidth: 44
-            hitHeight: Theme.barHeight
-            Accessible.role: Accessible.Button
-            Accessible.name: "Tablet settings"
-            Accessible.onPressAction: bar.tabletRequested()
-            onClicked: bar.tabletRequested()
         }
 
         // The tray: a leaf. Muted when there is nothing; green when there is.
