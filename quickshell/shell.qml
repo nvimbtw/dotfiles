@@ -163,6 +163,7 @@ ShellRoot {
             }
 
             TabletRail {
+                id: tabletRail
                 screen: perScreen.modelData
                 tabletScreen: perScreen.tabletScreen
                 settingsOpen: settingsMenu.visible
@@ -194,6 +195,7 @@ ShellRoot {
                 id: keyboardPanel
                 screen: perScreen.modelData
                 tabletScreen: perScreen.tabletScreen
+                railWidth: tabletRail.visible ? tabletRail.implicitWidth : 0
             }
 
             TabletMenu {

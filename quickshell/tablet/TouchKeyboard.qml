@@ -73,7 +73,7 @@ ColumnLayout {
             slovenian ? "YXCVBNM;:_" : "ZXCVBNM<>?"), modifier("Shift", "shift", 2)],
         [
             ...(privateInput ? [] : [modifier("Ctrl", "control", 1.2), modifier("Alt", "alt", 1.2)]),
-            command(slovenian ? "SL" : "EN", "Language", 1.2), command("Space", " ", privateInput ? 6.4 : 5),
+            command(slovenian ? "SL" : "EN", "Language", 1.2), { label: "Space", value: " ", units: privateInput ? 6.4 : 5 },
             command("←", "Left"), command("↑", "Up"), command("↓", "Down"), command("→", "Right"), command("Hide", "Hide", 1.4)
         ]
     ]

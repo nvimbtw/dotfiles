@@ -8,7 +8,7 @@ local fileManager = "~/.config/theme/thunar/thunar"
 local menus = "~/.config/quickshell/menus/"
 
 -- Screenshots
-hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m eDP-1 -o ~/Pictures/Screenshots"))
+hl.bind("Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh"))
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m region -o ~/Pictures/Screenshots"))
 
 -- Finder submap: Alt+Space, then a letter

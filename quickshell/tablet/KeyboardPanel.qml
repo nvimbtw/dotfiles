@@ -8,8 +8,14 @@ PanelWindow {
     id: panel
 
     property bool tabletScreen: false
-    anchors.bottom: true
-    implicitWidth: Math.min(screen?.width ?? 920, 920)
+    property int railWidth: 0
+    anchors {
+        left: true
+        right: true
+        bottom: true
+    }
+    // Fill the strip below the rail, while keeping the keys aligned with apps.
+    margins.right: -railWidth
     implicitHeight: keys.implicitHeight + 20
     exclusiveZone: implicitHeight
     visible: tabletScreen && Tablet.active && Tablet.keyboardOpen && !Tablet.locked
@@ -28,8 +34,13 @@ PanelWindow {
 
     TouchKeyboard {
         id: keys
-        anchors.fill: parent
-        anchors.margins: 10
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: -panel.railWidth / 2
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
+        width: Math.min(parent.width - panel.railWidth, 920) - 20
         onKey: (value, named, modifiers) => Tablet.desktopKey(value, named, modifiers)
         onHideRequested: Tablet.keyboardOpen = false
     }

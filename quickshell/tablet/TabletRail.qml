@@ -51,8 +51,7 @@ PanelWindow {
         RailButton {
             glyph: "󰄀"
             label: "Take screenshot"
-            onTriggered: Quickshell.execDetached(["hyprshot", "-m", "output", "-m", rail.screen.name,
-                "-o", Quickshell.env("HOME") + "/Pictures/Screenshots"])
+            onTriggered: Quickshell.execDetached([Quickshell.shellDir + "/../hypr/scripts/screenshot.sh", rail.screen.name])
         }
         RailButton {
             glyph: "󰌌"

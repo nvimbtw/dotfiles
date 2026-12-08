@@ -45,10 +45,8 @@ Singleton {
         const args = [];
         for (const modifier of modifiers)
             args.push("-M", modifier);
-        if (value === " ")
-            args.push("-k", "space");
-        else if (named || modifiers.length)
-            args.push("-k", value);
+        if (named || modifiers.length)
+            args.push("-k", value === " " ? "space" : value);
         else
             args.push("--", value);
         for (const modifier of modifiers)
