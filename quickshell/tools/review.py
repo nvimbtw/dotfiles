@@ -99,25 +99,31 @@ def socket_for(pid):
                 return call("nvim", "--server", fields[7], "--remote-expr", "v:servername") or fields[7]
 
 
+def editor_on_tty(tty):
+    lines = call("ps", "-t", tty, "-o", "pid=,pgid=,tpgid=,comm=", check=False).splitlines()
+    for line in lines:
+        pid, pg, fg, comm = line.split(None, 3)
+        if pg != fg or comm != "nvim":
+            continue
+        try:
+            children = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
+        except OSError:
+            continue
+        # Recent Neovim runs the RPC server in a child of its TUI.
+        for candidate in [pid, *children]:
+            try:
+                name = Path(f"/proc/{candidate}/comm").read_text().strip()
+            except OSError:
+                continue
+            if name == "nvim":
+                sock = socket_for(candidate)
+                if sock:
+                    return sock
+
+
 def editor(pane, launch=True):
     tty, command = tm("display", "-p", "-t", pane, "#{pane_tty}\t#{pane_current_command}").split("\t")
-    def locate():
-        lines = call("ps", "-t", tty, "-o", "pid=,pgid=,tpgid=,comm=", check=False).splitlines()
-        for line in lines:
-            pid, pg, fg, comm = line.split(None, 3)
-            if pg == fg and comm == "nvim":
-                # Recent Neovim runs the RPC server in a child of its TUI.
-                children = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
-                for candidate in [pid, *children]:
-                    try:
-                        name = Path(f"/proc/{candidate}/comm").read_text().strip()
-                    except FileNotFoundError:
-                        continue
-                    if name == "nvim":
-                        sock = socket_for(candidate)
-                        if sock:
-                            return sock
-    sock = locate()
+    sock = editor_on_tty(tty)
     if sock or not launch:
         return sock
     if command not in {"nu", "fish", "bash", "zsh", "sh"}:
@@ -125,7 +131,7 @@ def editor(pane, launch=True):
     tm("send-keys", "-t", pane, "C-u", "nvim", "Enter")
     for _ in range(60):
         time.sleep(.1)
-        sock = locate()
+        sock = editor_on_tty(tty)
         if sock:
             return sock
     raise RuntimeError("Neovim did not become ready")

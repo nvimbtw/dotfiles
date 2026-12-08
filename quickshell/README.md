@@ -209,6 +209,10 @@ pad to select. A regular vertical swipe still switches workspaces when the
 menu is closed.
 
 A terminal with an attached tmux client offers sessions, windows, and panes.
+When Neovim is in the foreground of the active pane, its menu comes first.
+Use its **tmux** submenu to switch to another session, window, or pane.
+Neovim offers file and project searches with the on-screen keyboard, buffers,
+Harpoon, diagnostics, compile controls, and Git actions.
 Chromium offers tabs in the current window when launched with the Marble
 Chromium wrapper. Existing Chromium sessions can use previous and next tab
 until the browser is relaunched through the wrapper. The extension sends tab

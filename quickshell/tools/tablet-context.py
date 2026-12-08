@@ -8,6 +8,8 @@ import socket
 import subprocess
 import sys
 
+from review import ancestors, editor_on_tty
+
 
 def command(*args):
     return subprocess.check_output(args, timeout=2, text=True, stderr=subprocess.DEVNULL).rstrip("\n")
@@ -17,15 +19,8 @@ def match_client(pid):
     matches = []
     for line in command("tmux", "list-clients", "-F", "#{client_pid}\t#{client_tty}").splitlines():
         client_pid, tty = line.split("\t", 1)
-        while client_pid.isdecimal() and int(client_pid) > 1:
-            if int(client_pid) == pid:
-                matches.append(tty)
-                break
-            try:
-                status = Path(f"/proc/{client_pid}/stat").read_text().rsplit(")", 1)[1]
-                client_pid = status.split()[1]
-            except (OSError, IndexError):
-                break
+        if client_pid.isdecimal() and pid in ancestors(int(client_pid)):
+            matches.append(tty)
     return matches[0] if len(matches) == 1 else None
 
 
@@ -71,6 +66,54 @@ def tmux_menu(pid):
          "children": windows.get(session, [])}
         for session, name in rows("list-sessions", "-F", "#{session_id}\t#{session_name}", fields=2)
     ]}
+
+
+def editor_socket(pid, client):
+    if client:
+        tty = command("tmux", "display-message", "-p", "-c", client, "#{pane_tty}")
+        return editor_on_tty(tty) if tty else None
+
+    # For an editor launched directly in a terminal, require a foreground
+    # TUI descended from the terminal and a single unambiguous tty.
+    terminals = set()
+    try:
+        lines = command("ps", "-C", "nvim", "-o", "pid=,tty=,pgid=,tpgid=")
+    except subprocess.CalledProcessError:
+        return None
+    for line in lines.splitlines():
+        task, tty, group, foreground = line.split()
+        if tty != "?" and group == foreground and pid in ancestors(int(task)):
+            terminals.add(tty)
+    return editor_on_tty(terminals.pop()) if len(terminals) == 1 else None
+
+
+def nvim_request(socket_path, action):
+    literal = "'" + action.replace("'", "''") + "'"
+    expression = f"""luaeval("assert(loadfile(vim.fn.stdpath('config') .. '/lua/tablet_actions.lua'))().request(_A)", {literal})"""
+    return command("nvim", "--server", socket_path, "--remote-expr", expression)
+
+
+def terminal_menu(pid):
+    client = match_client(pid)
+    tmux = tmux_menu(pid) if client else None
+    try:
+        socket_path = editor_socket(pid, client)
+        if not socket_path:
+            return tmux
+        page = json.loads(nvim_request(socket_path, "list"))
+    except (OSError, RuntimeError, subprocess.SubprocessError, ValueError):
+        return tmux
+
+    def bind(items):
+        for item in items:
+            if "action" in item:
+                item["action"] = "nvim:" + json.dumps([socket_path, item["action"]])
+            bind(item.get("children", []))
+
+    bind(page["items"])
+    if tmux:
+        page["items"].append({"label": "tmux", "children": tmux["items"]})
+    return page
 
 
 def chromium(pid, request):
@@ -133,8 +176,10 @@ def dispatch(*arguments):
             return {"title": "Spotify", "items": [
                 {"label": "Search Spotify", "action": "search", "search": True},
             ]}
+        if not re.search(r"ghostty|kitty|foot|wezterm|alacritty|terminal|konsole|xterm|urxvt|tilix|contour", app) and app != "st":
+            return None
         try:
-            return tmux_menu(pid)
+            return terminal_menu(pid)
         except (OSError, subprocess.SubprocessError, ValueError):
             return None
 
@@ -151,6 +196,10 @@ def dispatch(*arguments):
             raise ValueError("The Chromium tab changed")
     elif app == "spotify" and action == "search":
         shortcut(address, "K")
+    elif action.startswith("nvim:"):
+        socket_path, name = json.loads(action.removeprefix("nvim:"))
+        if editor_socket(pid, match_client(pid)) != socket_path or nvim_request(socket_path, name) != "1":
+            raise ValueError("The editor or item is no longer available")
     else:
         tty = match_client(pid)
         if not tty or not re.fullmatch(r"\$\d+(?::@\d+(?:\.%\d+)?)?", action):
@@ -162,5 +211,5 @@ def dispatch(*arguments):
 if __name__ == "__main__":
     try:
         print(json.dumps(dispatch(*sys.argv[1:])))
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+    except (OSError, RuntimeError, subprocess.SubprocessError, ValueError, KeyError):
         sys.exit(1)

@@ -32,11 +32,11 @@ IslandView {
         target = null;
         pages = [];
         status = "Loading…";
-        query.exec(["python3", Quickshell.shellDir + "/tools/tablet-context.py", "current"]);
+        query.exec(["python3", "-B", Quickshell.shellDir + "/tools/tablet-context.py", "current"]);
     }
 
     function command(operation, action) {
-        return ["python3", Quickshell.shellDir + "/tools/tablet-context.py", operation,
+        return ["python3", "-B", Quickshell.shellDir + "/tools/tablet-context.py", operation,
             String(target.pid), target.app, target.address, action];
     }
 
