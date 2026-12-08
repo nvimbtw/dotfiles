@@ -10,6 +10,14 @@ import ".."
 Item {
     id: root
 
+    property bool touchMode: false
+    property bool expanded: false
+    signal tapped
+
+    Accessible.role: touchMode ? Accessible.Button : Accessible.StaticText
+    Accessible.name: "Workspaces"
+    Accessible.onPressAction: if (touchMode) tapped()
+
     readonly property var spaces: Hyprland.workspaces.values.filter(w => w.id > 0).sort((a, b) => a.id - b.id)
     readonly property int activeId: Hyprland.focusedWorkspace?.id ?? 1
     readonly property int position: Math.max(1, spaces.findIndex(w => w.id === activeId) + 1)
@@ -27,8 +35,8 @@ Item {
         return s;
     }
 
-    implicitWidth: row.implicitWidth
-    implicitHeight: 22
+    implicitWidth: touchMode ? Math.max(48, row.implicitWidth + 12) : row.implicitWidth
+    implicitHeight: touchMode ? Theme.barHeight : 22
 
     // page turn
     property int shown: position
@@ -43,10 +51,11 @@ Item {
     // the numeral's baseline, shared by the dot and the count — and exported,
     // so the bar can set the date on the same line
     readonly property real textBaseline: cell.y + current.baselineOffset
-    baselineOffset: textBaseline
+    baselineOffset: row.y + textBaseline
 
     Row {
         id: row
+        anchors.centerIn: parent
         spacing: 7
 
         Item {
@@ -108,9 +117,27 @@ Item {
         }
     }
 
+    Rectangle {
+        visible: root.expanded
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: row.width
+        height: 1
+        color: Theme.primary
+    }
+
+    TapHandler {
+        enabled: root.touchMode
+        onTapped: root.tapped()
+    }
+
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
-        onWheel: wheel => Hyprland.dispatch(wheel.angleDelta.y > 0 ? "workspace e-1" : "workspace e+1")
+        onWheel: wheel => {
+            const direction = wheel.angleDelta.y > 0 ? "e-1" : "e+1";
+            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({ workspace = "' + direction + '" })'
+                : "workspace " + direction);
+        }
     }
 }

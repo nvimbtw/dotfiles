@@ -31,10 +31,14 @@ hl.window_rule({
 -- stepped flora — so the compositor keeps its hands off: no fade or popin
 -- on top, which would blur every one of those into mush. The rice is
 -- opaque now, so nothing is blurred either.
-for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray", "marble-stats" }) do
+-- Lower order values are drawn last. Keep the island over the bar when
+-- both surfaces move to the overlay layer, and new menus over the island.
+local layer_order = { ["marble-island"] = -1, ["marble-keyboard"] = -2, ["marble-tablet-menu"] = -2 }
+for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray", "marble-stats", "marble-keyboard", "marble-tablet-menu" }) do
     hl.layer_rule({
         name    = ns .. "-still",
         match   = { namespace = "^" .. ns .. "$" },
         no_anim = true,
+        order   = layer_order[ns],
     })
 end

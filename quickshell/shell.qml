@@ -9,12 +9,10 @@ import "island"
 import "panels"
 import "lock"
 import "services"
+import "tablet"
 
-// Marble shell. One layer surface per screen carries the bar and the island
-// together, so the island can grow out of the bar without a second window
-// to keep in step. The surface is tall and mostly empty; its input mask is
-// just the bar and the island's current shape, so the empty part never
-// swallows a click. Only the bar's 30px is reserved.
+// The bar and island use separate surfaces so the capsule can expand
+// without reserving more space. The island's input mask follows its content.
 ShellRoot {
     id: shell
 
@@ -30,8 +28,10 @@ ShellRoot {
             id: perScreen
             required property var modelData
             readonly property bool primary: modelData === Quickshell.screens[0]
+            readonly property bool tabletScreen: modelData === (Quickshell.screens.find(s => s.name === "eDP-1") ?? Quickshell.screens[0])
 
-            // The bar: the only thing that reserves space.
+            readonly property bool touchMode: tabletScreen && Tablet.active
+
             PanelWindow {
                 screen: perScreen.modelData
                 anchors {
@@ -43,11 +43,26 @@ ShellRoot {
                 exclusiveZone: Theme.barHeight
                 color: "transparent"
                 WlrLayershell.namespace: "marble-bar"
-                WlrLayershell.layer: WlrLayer.Top
+                WlrLayershell.layer: perScreen.touchMode ? WlrLayer.Overlay : WlrLayer.Top
 
                 Bar {
                     anchors.fill: parent
                     onTrayRequested: tray.toggle()
+                    touchMode: perScreen.touchMode
+                    workspacesOpen: workspaceMenu.visible
+                    onTabletRequested: {
+                        const open = !settingsMenu.visible;
+                        workspaceMenu.visible = false;
+                        island.closeAll();
+                        settingsMenu.visible = open;
+                    }
+                    onWorkspacesRequested: {
+                        const open = !workspaceMenu.visible;
+                        settingsMenu.visible = false;
+                        island.closeAll();
+                        workspaceMenu.visible = open;
+                    }
+                    onKeyboardRequested: Tablet.keyboardOpen = !Tablet.keyboardOpen
                 }
             }
 
@@ -67,7 +82,7 @@ ShellRoot {
                 exclusionMode: ExclusionMode.Ignore
                 color: "transparent"
                 WlrLayershell.namespace: "marble-island"
-                WlrLayershell.layer: WlrLayer.Top
+                WlrLayershell.layer: perScreen.touchMode ? WlrLayer.Overlay : WlrLayer.Top
                 WlrLayershell.keyboardFocus: island.wantsKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
                 readonly property bool catching: island.launcherOpen || island.playerOpen || island.timerOpen
@@ -75,6 +90,9 @@ ShellRoot {
                 Region {
                     id: onlyIsland
                     item: island
+                    Region {
+                        item: appHitTarget.visible ? appHitTarget : null
+                    }
                     Region {
                         item: island.bubble
                     }
@@ -85,11 +103,13 @@ ShellRoot {
                 Region {
                     id: everything
                     item: catcher
+                    Region { item: island }
                 }
 
                 MouseArea {
                     id: catcher
                     anchors.fill: parent
+                    anchors.topMargin: perScreen.touchMode ? Theme.barHeight : 0
                     enabled: islandWin.catching
                     onClicked: island.closeAll()
                 }
@@ -98,6 +118,26 @@ ShellRoot {
                     id: island
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 4
+                    showTabletStatus: perScreen.tabletScreen
+                    tabletLayout: perScreen.touchMode
+                    availableHeight: islandWin.height - (keyboardPanel.visible ? keyboardPanel.implicitHeight : Theme.barHeight + 10)
+                    onLauncherOpenChanged: if (launcherOpen) {
+                        workspaceMenu.visible = false;
+                        settingsMenu.visible = false;
+                    }
+                    availableWidth: islandWin.width - 24
+                }
+
+                Item {
+                    id: appHitTarget
+                    anchors.horizontalCenter: island.horizontalCenter
+                    width: Math.max(100, island.width + 12)
+                    height: Theme.barHeight
+                    visible: perScreen.touchMode && island.compact && !island.control
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Open apps"
+                    Accessible.onPressAction: island.toggleLauncher("apps")
+                    TapHandler { onTapped: island.toggleLauncher("apps") }
                 }
 
                 Binding {
@@ -124,6 +164,58 @@ ShellRoot {
                     }
                 }
             }
+
+            KeyboardPanel {
+                id: keyboardPanel
+                screen: perScreen.modelData
+                tabletScreen: perScreen.tabletScreen
+            }
+
+            TabletMenu {
+                id: workspaceMenu
+                visible: false
+                screen: perScreen.modelData
+                implicitWidth: Math.min(540, islandWin.width - Theme.gutter * 2)
+                implicitHeight: workspaceSheet.implicitHeight + Theme.gutter * 2
+
+                WorkspaceSheet {
+                    id: workspaceSheet
+                    anchors.fill: parent
+                    onCloseRequested: workspaceMenu.visible = false
+                }
+            }
+
+            TabletMenu {
+                id: settingsMenu
+                visible: false
+                right: true
+                screen: perScreen.modelData
+                implicitWidth: 290
+                implicitHeight: tabletSettings.implicitHeight + Theme.gutter * 2
+
+                TabletSettings {
+                    id: tabletSettings
+                    anchors.fill: parent
+                    onCloseRequested: settingsMenu.visible = false
+                    onLockRequested: lock.lock()
+                }
+            }
+
+            Connections {
+                target: Tablet
+                function onActiveChanged() {
+                    if (!Tablet.active) {
+                        workspaceMenu.visible = false;
+                        settingsMenu.visible = false;
+                    }
+                }
+                function onLockedChanged() {
+                    if (Tablet.locked) {
+                        workspaceMenu.visible = false;
+                        settingsMenu.visible = false;
+                    }
+                }
+            }
         }
     }
 
@@ -139,6 +231,7 @@ ShellRoot {
 
     Lock {
         id: lock
+        onLockedChanged: Tablet.locked = locked
     }
 
     IpcHandler {

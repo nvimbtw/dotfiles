@@ -11,6 +11,7 @@ import Quickshell.Hyprland
 Singleton {
     id: root
 
+    property string device: ""
     property string layout: "English (US)"
     readonly property bool english: layout.startsWith("English")
     readonly property string short: {
@@ -20,7 +21,7 @@ Singleton {
     }
 
     function next() {
-        Hyprland.dispatch("switchxkblayout main next");
+        Quickshell.execDetached(["hyprctl", "switchxkblayout", "main", "next"]);
     }
 
     Connections {
@@ -30,8 +31,9 @@ Singleton {
                 return;
             // "keyboard-name,Layout Name" — the name itself may contain commas
             const i = event.data.indexOf(",");
-            if (i >= 0)
-                root.layout = event.data.slice(i + 1);
+            const layout = event.data.slice(i + 1);
+            if (i >= 0 && event.data.slice(0, i) === root.device && layout && layout.toLowerCase() !== "none")
+                root.layout = layout;
         }
     }
 
@@ -42,8 +44,11 @@ Singleton {
             onStreamFinished: {
                 try {
                     const kb = JSON.parse(text).keyboards.find(k => k.main);
-                    if (kb)
-                        root.layout = kb.active_keymap;
+                    if (kb) {
+                        root.device = kb.name;
+                        if (kb.active_keymap && kb.active_keymap.toLowerCase() !== "none")
+                            root.layout = kb.active_keymap;
+                    }
                 } catch (e) {}
             }
         }

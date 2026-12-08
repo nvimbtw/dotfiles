@@ -1,0 +1,10 @@
+#!/bin/sh
+# Keep the latest hardware state for a shell that is restarting.
+set -eu
+case "${1-}" in on|off) ;; *) exit 2 ;; esac
+state="${XDG_RUNTIME_DIR:?}/marble-tablet-${HYPRLAND_INSTANCE_SIGNATURE:?}"
+tmp=$(mktemp "$state.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+printf '%s\n' "$1" > "$tmp"
+mv -f -- "$tmp" "$state"
+qs ipc call tablet sync >/dev/null 2>&1 || true

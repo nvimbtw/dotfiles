@@ -9,11 +9,15 @@ def monitors():
     return json.loads(subprocess.check_output(["hyprctl", "monitors", "all", "-j"], timeout=3))
 
 
-def apply(rule):
-    fields = ", ".join(key + "=" + json.dumps(value) for key, value in rule.items())
-    result = subprocess.check_output(["hyprctl", "eval", "hl.monitor({" + fields + "})"], text=True, timeout=3)
+def eval_lua(expression):
+    result = subprocess.check_output(["hyprctl", "eval", expression], text=True, timeout=3)
     if result.strip() not in ("", "ok"):
         raise RuntimeError(result.strip())
+
+
+def apply(rule):
+    fields = ", ".join(key + "=" + json.dumps(value) for key, value in rule.items())
+    eval_lua("hl.monitor({" + fields + "})")
 
 
 def snapshot(m):
@@ -54,7 +58,8 @@ def preview(output, layout):
     print("kept" if kept else "restored", flush=True)
 
 
-try:
-    preview(*sys.argv[1:])
-except (OSError, StopIteration, RuntimeError, subprocess.SubprocessError, KeyError):
-    print("error", flush=True)
+if __name__ == "__main__":
+    try:
+        preview(*sys.argv[1:])
+    except (OSError, StopIteration, RuntimeError, subprocess.SubprocessError, KeyError):
+        print("error", flush=True)

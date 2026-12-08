@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Quickshell.Services.Pam
 import "../services"
 import "../components"
+import "../tablet"
 import ".."
 
 // The lock: the page itself, opaque, nothing showing through. Two stems
@@ -17,6 +18,7 @@ import ".."
 Scope {
     id: root
 
+    readonly property bool locked: session.locked
     property bool testing: false
     property string pending: ""
     property string status: ""      // "" | "checking" | "wrong" | "error"
@@ -75,6 +77,7 @@ Scope {
         WlSessionLockSurface {
             id: surface
             color: Theme.page
+            property bool keyboardOpen: false
 
             // margins of flora: rooted in the bottom corners
             Flora {
@@ -103,7 +106,7 @@ Scope {
             ColumnLayout {
                 id: stack
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: -40
+                anchors.verticalCenterOffset: surface.keyboardOpen ? -keyboardPanel.height / 2 : -40
                 spacing: 0
                 opacity: 0
                 Component.onCompleted: fadeIn.start()
@@ -154,6 +157,13 @@ Scope {
                     implicitWidth: 260
                     implicitHeight: 40
 
+                    TapHandler {
+                        onTapped: {
+                            input.forceActiveFocus();
+                            surface.keyboardOpen = true;
+                        }
+                    }
+
                     TextInput {
                         id: input
                         anchors.fill: parent
@@ -170,10 +180,11 @@ Scope {
                         cursorDelegate: Item {}
                         enabled: root.status !== "checking"
                         onTextChanged: if (text) root.status = ""
-                        onAccepted: {
+                        function confirm() {
                             root.submit(text);
                             text = "";
                         }
+                        onAccepted: confirm()
                         Keys.onEscapePressed: text = ""
                     }
 
@@ -228,10 +239,52 @@ Scope {
                 }
             }
 
+            Rectangle {
+                id: keyboardPanel
+                visible: surface.keyboardOpen
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 12
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(parent.width - 24, 820)
+                height: lockKeys.implicitHeight + 20
+                color: Theme.frame
+                border.width: 1
+                border.color: Theme.hairline
+                radius: Theme.pageRadius
+
+                TouchKeyboard {
+                    id: lockKeys
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    privateInput: true
+                    enabled: input.enabled
+                    onHideRequested: surface.keyboardOpen = false
+                    onKey: (value, named, ctrl) => {
+                        if (value === "Return" && named) {
+                            input.confirm();
+                        } else if (named && value === "Left") {
+                            input.cursorPosition = Math.max(0, input.cursorPosition - 1);
+                        } else if (named && value === "Right") {
+                            input.cursorPosition = Math.min(input.length, input.cursorPosition + 1);
+                        } else if (input.selectionStart !== input.selectionEnd) {
+                            const position = input.selectionStart;
+                            input.remove(position, input.selectionEnd);
+                            if (!named)
+                                input.insert(position, value);
+                        } else if (named && value === "BackSpace" && input.cursorPosition > 0) {
+                            input.remove(input.cursorPosition - 1, input.cursorPosition);
+                        } else if (!named) {
+                            input.insert(input.cursorPosition, value);
+                        }
+                    }
+                }
+            }
+
             // battery, low in the page like a folio
             Text {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 34
+                visible: !surface.keyboardOpen
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Battery.icon + "  " + Battery.capacity + "%"
                 color: Battery.low ? Theme.terracotta : Theme.muted

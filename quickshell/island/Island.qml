@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Hyprland
 import "../services"
 import "../components"
+import "../tablet"
 import ".."
 
 // The island: one dark capsule in the middle of the bar that every
@@ -20,6 +21,10 @@ import ".."
 Item {
     id: island
 
+    property bool showTabletStatus: false
+    property bool tabletLayout: false
+    property real availableHeight: 520
+    property real availableWidth: 580
     property bool launcherOpen: false
     property string finderMode: "apps"   // apps | windows | pick
     property bool playerOpen: false
@@ -28,7 +33,7 @@ Item {
     property bool budsNews: false        // a device just connected
     property bool privacyNews: false     // something just started listening/watching
     property bool privacyPeek: false     // the pointer is on the privacy dots
-    readonly property bool expanded: kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot"
+    readonly property bool expanded: kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot" || (kind === "tablet" && Tablet.destination > 0)
     readonly property bool wantsKeyboard: kind === "launcher"
 
     readonly property var candidates: [
@@ -40,7 +45,7 @@ Item {
         [Notifs.toast, "toast", 2], [Notifs.shot, "shot", 2], [osdKind, "osd", 2],
         [(privacyNews || privacyPeek) && Privacy.any, "privacy", 2],
         [Modes.current, Modes.current?.source === "dictation" ? "dictation" : "mode", 2],
-        [budsNews, "budsNews", 2], [!Keyboard.english, "layout", 1],
+        [budsNews, "budsNews", 2], [!Tablet.active && !Keyboard.english, "layout", 1],
         [Timers.active, "timer", 1], [Media.playing, "media", 1], [Buds.connected, "buds", 1]
     ].filter(entry => !!entry[0])
     readonly property var peers: {
@@ -54,7 +59,22 @@ Item {
     readonly property string control: launcherOpen ? "launcher" : playerOpen ? "player"
         : timerOpen && Timers.active ? "timerCard"
         : ["choice", "applying", "confirm"].includes(Activity.phase) ? "hdmi" : ""
-    readonly property string kind: control || (peers.includes(preferred) ? preferred : peers[0]) || "idle"
+    readonly property string kind: control || (showTabletStatus && !Tablet.locked && Tablet.message ? "tablet" : "")
+        || (peers.includes(preferred) ? preferred : peers[0]) || "idle"
+    Binding {
+        target: Tablet
+        property: "presented"
+        when: island.showTabletStatus
+        value: island.kind === "tablet"
+    }
+    Connections {
+        target: Tablet
+        enabled: island.showTabletStatus
+        function onMessageChanged() {
+            if (island.kind === "tablet")
+                Tablet.displayed();
+        }
+    }
 
     readonly property string gitGlyph: ({
         commit: "\ueafc", push: "\ueb41", "force-push": "\ueb3f", pull: "\ueb40",
@@ -64,6 +84,7 @@ Item {
     })[Activity.git?.operation] ?? "\uf418"
 
     readonly property var views: ({
+            tablet: tabletView,
             hdmi: hdmiView, docker: dockerView, git: gitView,
             idle: idleView,
             media: mediaView,
@@ -86,11 +107,11 @@ Item {
     readonly property Item view: views[kind]
 
     readonly property bool compact: !expanded
-    readonly property real lift: compact && hover.hovered ? 6 : 0
+    readonly property real lift: compact && kind !== "tablet" && hover.hovered ? 6 : 0
 
     // the shape's target; the shape itself springs toward it
     readonly property real targetW: view.implicitWidth + lift
-    readonly property real targetH: view.implicitHeight + (compact && hover.hovered ? 2 : 0)
+    readonly property real targetH: view.implicitHeight + (compact && kind !== "tablet" && hover.hovered ? 2 : 0)
 
     width: shape.width
     height: shape.height
@@ -391,7 +412,7 @@ Item {
         }
 
         TapHandler {
-            enabled: island.compact && !["git", "hdmi", "agent", "docker"].includes(island.kind)
+            enabled: !island.tabletLayout && island.compact && !["git", "hdmi", "agent", "docker", "tablet"].includes(island.kind)
             onTapped: {
                 if (island.kind === "layout")
                     Keyboard.next();
@@ -401,6 +422,61 @@ Item {
                     island.togglePlayer();
                 else
                     island.toggleLauncher();
+            }
+        }
+
+        IslandView {
+            id: tabletView
+            active: island.kind === "tablet"
+            property string lastMessage: ""
+            property int lastDestination: 0
+
+            function remember() {
+                if (active && Tablet.message) {
+                    lastMessage = Tablet.message;
+                    lastDestination = Tablet.destination;
+                }
+            }
+
+            onActiveChanged: remember()
+            Connections {
+                target: Tablet
+                function onMessageChanged() { tabletView.remember(); }
+            }
+
+            implicitWidth: Math.min(island.availableWidth, tabletRow.implicitWidth + 26)
+            implicitHeight: lastDestination > 0 ? 56 : 22
+
+            RowLayout {
+                id: tabletRow
+                anchors.fill: parent
+                anchors.leftMargin: 13
+                anchors.rightMargin: 13
+                spacing: 9
+
+                Text {
+                    text: "󰓶"
+                    color: Theme.primary
+                    font.family: Theme.icons
+                    font.pixelSize: 15
+                }
+                Text {
+                    text: tabletView.lastMessage
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                    color: Theme.ink
+                    font.family: Theme.mono
+                    font.pixelSize: Theme.textMd
+                }
+                TabletButton {
+                    visible: tabletView.lastDestination > 0
+                    label: "Go there"
+                    onTapped: {
+                        Hyprland.dispatch("hl.dsp.focus({ workspace = " + tabletView.lastDestination + " })");
+                        Tablet.message = "";
+                    }
+                }
             }
         }
 
@@ -583,6 +659,9 @@ Item {
         Finder {
             id: launcherView
             mode: island.finderMode
+            touchLayout: island.tabletLayout
+            availableHeight: island.availableHeight - 4
+            availableWidth: island.availableWidth
             active: island.kind === "launcher"
             onCloseRequested: island.launcherOpen = false
         }

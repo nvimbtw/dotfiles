@@ -31,8 +31,11 @@ IslandView {
 
     property string query: ""
     property int selected: 0
-    readonly property int visibleRows: 8
-    readonly property int rowH: 42
+    property bool touchLayout: false
+    property real availableHeight: 520
+    property real availableWidth: 580
+    readonly property int rowH: touchLayout ? 52 : 42
+    readonly property int visibleRows: touchLayout ? Math.max(1, Math.min(8, Math.floor((availableHeight - 76) / rowH))) : 8
 
     readonly property var req: Picker.request
     // the network waiting for its password (wifi mode)
@@ -195,8 +198,13 @@ IslandView {
             const cmd = query.trim().slice(1).trim();
             return cmd ? [{ label: cmd, sub: "run in shell", icon: "", run: cmd }] : [];
         }
-        if (!q)
-            return apps.filter(a => (usage[a.id] ?? 0) > 0).sort((a, b) => usage[b.id] - usage[a.id]).slice(0, 6).map(a => ({ label: a.name, sub: a.genericName || "", icon: iconFor(a.icon), app: a }));
+        if (!q) {
+            const listed = touchLayout ? apps.slice() : apps.filter(a => (usage[a.id] ?? 0) > 0);
+            listed.sort((a, b) => (usage[b.id] ?? 0) - (usage[a.id] ?? 0) || a.name.localeCompare(b.name));
+            return (touchLayout ? listed : listed.slice(0, 6)).map(a => ({
+                label: a.name, sub: a.genericName || "", icon: iconFor(a.icon), app: a
+            }));
+        }
         const scored = [];
         for (const a of apps) {
             let s = score(a.name, q);
@@ -256,7 +264,8 @@ IslandView {
         if (row.timer) {
             Timers.start(row.timer.ms, row.timer.label);
         } else if (mode === "windows") {
-            Hyprland.dispatch("focuswindow address:0x" + row.address);
+            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({ window = "address:0x' + row.address + '" })'
+                : "focuswindow address:0x" + row.address);
         } else if (row.run) {
             Quickshell.execDetached(["sh", "-c", row.run]);
         } else if (row.app) {
@@ -298,7 +307,7 @@ IslandView {
     onQueryChanged: selected = query ? 0 : firstChoice()
 
     readonly property int shownRows: Math.min(results.length, visibleRows)
-    implicitWidth: 580
+    implicitWidth: Math.min(580, availableWidth)
     implicitHeight: 60 + (shownRows ? shownRows * rowH + 16 : 0)
 
     // ── the search line ─────────────────────────────────────────────────

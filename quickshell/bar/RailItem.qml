@@ -11,11 +11,13 @@ Item {
     property color tone: Theme.primary      // the icon
     property color labelTone: Theme.ink     // the value
     property bool reveal: false
+    property int hitWidth: 0
+    property int hitHeight: 20
 
     signal clicked
 
-    implicitHeight: 20
-    implicitWidth: glyph.implicitWidth + (reveal && label ? 8 + value.implicitWidth : 0)
+    implicitHeight: hitHeight
+    implicitWidth: Math.max(hitWidth, glyph.implicitWidth + (reveal && label ? 8 + value.implicitWidth : 0))
     clip: true
 
     Behavior on implicitWidth {
@@ -28,6 +30,7 @@ Item {
 
     Text {
         id: glyph
+        x: root.hitWidth > 0 && !root.reveal ? (parent.width - width) / 2 : 0
         anchors.verticalCenter: parent.verticalCenter
         text: root.icon
         color: root.tone

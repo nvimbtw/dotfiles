@@ -135,3 +135,9 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO
 -- Mouse binds (was bindm — now hl.bind with { mouse = true })
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- The Intel HID switch reports the folded posture independently of the lid.
+local tablet_switch = (os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config")
+    .. "/quickshell/bin/tablet-switch"
+hl.bind("switch:on:Intel HID switches", hl.dsp.exec_cmd(string.format("%q on", tablet_switch)), { locked = true })
+hl.bind("switch:off:Intel HID switches", hl.dsp.exec_cmd(string.format("%q off", tablet_switch)), { locked = true })

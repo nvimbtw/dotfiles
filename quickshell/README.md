@@ -180,3 +180,18 @@ or blur a region in Satty. Hovering keeps the card open. Clicking the image
 opens the viewer. Save writes a timestamped PNG beside the original, and
 Copy puts the edited image on the clipboard. The launcher finds `satty`
 on PATH or in `~/.local/bin`.
+
+## Tablet mode
+
+Folding the ExpertBook switches Marble to its tablet controls. The island
+briefly shows the mode at its usual height. Tap the island for Apps, the
+workspace numeral for Workspaces, or the keyboard glyph on the right of the
+bar for the on-screen keyboard. In Workspaces, tap a workspace to switch
+there, or tap **Move** beside a window and choose an existing workspace or
+**New workspace**. **Go there** on the island follows a move.
+
+The on-screen keyboard uses `wtype` (the Arch package or a copy in
+`~/.local/bin`). Tap the password field on the session lock to type there.
+Tablet settings in the bar include rotation lock, the session lock, and mode
+overrides. From a terminal, `qs ipc call tablet mode tablet` previews the
+tablet controls and `qs ipc call tablet mode auto` returns to hinge detection.
