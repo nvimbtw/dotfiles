@@ -90,6 +90,22 @@ PanelWindow {
             readonly property int workspaceIndex: workspaces.findIndex(workspace => workspace.id === workspaceId)
             readonly property int threshold: 32
             property real distance: 0
+            readonly property bool held: hold.pressed || drag.active
+            readonly property real pull: Math.min(1, Math.abs(distance) / (threshold * 2))
+            property real twinklePhase: 0
+            property real shimmer: held ? 0.18 + 0.77 * pull : 0
+
+            Behavior on shimmer {
+                NumberAnimation { duration: Theme.base; easing.type: Easing.OutCubic }
+            }
+
+            // Integrate the speed so changing direction or easing back to
+            // center never restarts the highlights.
+            FrameAnimation {
+                running: rail.visible && grip.held
+                onTriggered: grip.twinklePhase = (grip.twinklePhase
+                    + Math.min(frameTime, 0.05) * (0.13 + 2.67 * grip.pull)) % 1
+            }
 
             function step(direction) {
                 if (workspaceIndex < 0)
@@ -139,8 +155,16 @@ PanelWindow {
                         y: 9 + row * 4
                         width: index % 7 === 0 ? 2 : 1
                         height: 1
-                        color: index % 4 === 0 ? Theme.inkDim : Theme.edgeStrong
-                        opacity: 0.18 + ((index * 7) % 5) * 0.08
+                        readonly property real ink: 0.18 + ((index * 7) % 5) * 0.08
+                        readonly property real glint: {
+                            if (grip.shimmer <= 0)
+                                return 0;
+                            const phase = grip.twinklePhase + (index * 37 % 89) / 89;
+                            return grip.shimmer * Math.pow((1 + Math.cos(phase * 2 * Math.PI)) / 2, 8);
+                        }
+                        color: Qt.tint(index % 4 === 0 ? Theme.inkDim : Theme.edgeStrong,
+                            Theme.alpha(Theme.primary, glint))
+                        opacity: ink + (1 - ink) * glint
                     }
                 }
 
@@ -159,6 +183,10 @@ PanelWindow {
             }
 
             HoverHandler { cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+            TapHandler {
+                id: hold
+                gesturePolicy: TapHandler.DragThreshold
+            }
             DragHandler {
                 id: drag
                 target: null
