@@ -1,0 +1,32 @@
+{
+  "mark": {
+    "width": 48,
+    "height": 48,
+    "frames": 13
+  },
+  "meteor": {
+    "width": 90,
+    "height": 36,
+    "frames": 12
+  },
+  "moon": {
+    "width": 160,
+    "height": 260,
+    "frames": 16
+  },
+  "gauge": {
+    "width": 64,
+    "height": 64,
+    "frames": 21
+  },
+  "left": {
+    "width": 300,
+    "height": 640,
+    "frames": 19
+  },
+  "right": {
+    "width": 300,
+    "height": 640,
+    "frames": 17
+  }
+}

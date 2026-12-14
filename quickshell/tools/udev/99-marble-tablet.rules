@@ -1,0 +1,2 @@
+# The ExpertBook exposes the hinge separately from its keyboard and hotkeys.
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Intel HID switches", ATTRS{capabilities/ev}=="21", ATTRS{capabilities/sw}=="2", RUN+="/usr/bin/setfacl -m u:x_x:r-- $devnode"

@@ -1,0 +1,9 @@
+[Unit]
+Description=Turn off displays after one idle minute on the lock screen
+PartOf=hypridle.service
+After=hypridle.service
+
+[Service]
+ExecStart=/usr/bin/qs -p %h/.config/hypr/scripts/locked-display.qml
+ExecStopPost=-/usr/bin/hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'
+Restart=on-failure

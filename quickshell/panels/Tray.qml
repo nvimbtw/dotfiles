@@ -10,7 +10,7 @@ import ".."
 
 // The tray: a page, not a card. Square, opaque, one hairline down its left
 // edge, a Fraunces masthead, notifications as ruled ledger rows. Slides in
-// from the right edge under the bar; empty, a sprig grows in its place.
+// from the right edge under the bar; empty, a crescent appears in its place.
 PanelWindow {
     id: tray
 
@@ -190,15 +190,15 @@ PanelWindow {
             }
         }
 
-        // empty: a sprig grows where the list would be
+        // empty: a crescent appears where the list would be
         Column {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: 30
             spacing: 14
             visible: Notifs.count === 0
-            Flora {
-                id: sprig
-                name: "sprig"
+            Celestial {
+                id: moon
+                name: "moon"
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 96
                 height: 156
@@ -218,13 +218,13 @@ PanelWindow {
         if (!open)
             closing.restart();
         if (open && Notifs.count === 0)
-            sprig.play();
+            moon.play();
     }
     Connections {
         target: Notifs
         function onCountChanged() {
             if (tray.open && Notifs.count === 0)
-                sprig.play();
+                moon.play();
         }
     }
 }

@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import "bar"
 import "island"
 import "panels"
+import "overview"
 import "lock"
 import "services"
 import "tablet"
@@ -162,6 +163,31 @@ ShellRoot {
                 }
             }
 
+            Overview {
+                id: overview
+                screen: perScreen.modelData
+                onManageSessions: shell.launcherToggled("sessions")
+                Connections {
+                    target: shell
+                    function onOverviewToggled() {
+                        if (!perScreen.primary || Tablet.locked) return;
+                        island.closeAll();
+                        workspaceMenu.visible = false;
+                        settingsMenu.visible = false;
+                        levelsMenu.visible = false;
+                        tray.open = false;
+                        stats.open = false;
+                        overview.opened = !overview.opened;
+                    }
+                    function onLauncherToggled(mode) { overview.opened = false; }
+                    function onPlayerToggled() { overview.opened = false; }
+                }
+                Connections {
+                    target: Tablet
+                    function onLockedChanged() { if (Tablet.locked) overview.opened = false; }
+                }
+            }
+
             TabletRail {
                 id: tabletRail
                 screen: perScreen.modelData
@@ -295,11 +321,17 @@ ShellRoot {
         onLockedChanged: Tablet.locked = locked
     }
 
+    // The panel turning: a frozen page swings upright into the new layout.
+    Turn {
+        panel: Quickshell.screens.find(screen => screen.name === "eDP-1") ?? Quickshell.screens[0]
+    }
+
     IpcHandler {
         target: "stats"
         function toggle(): void { stats.toggle(); }
     }
 
+    signal overviewToggled
     signal launcherToggled(string mode)
     signal playerToggled
 
@@ -310,6 +342,15 @@ ShellRoot {
         }
         function toggle(): void {
             shell.launcherToggled("apps");
+        }
+        function overview(): void {
+            if (!lock.locked) shell.overviewToggled();
+        }
+        function sessions(): void {
+            if (!lock.locked) shell.launcherToggled("sessions");
+        }
+        function summon(): void {
+            shell.launcherToggled("summon");
         }
         function windows(): void {
             shell.launcherToggled("windows");

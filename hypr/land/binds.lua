@@ -1,7 +1,6 @@
 -- Programs
 local mainMod = "ALT"
 local terminal = "ghostty"
-local fileManager = "~/.config/theme/thunar/thunar"
 -- Everything that used to be rofi is the island's finder now (Quickshell).
 -- Apps, windows and run are native; the script menus in quickshell/menus
 -- ask through `marble-menu`, a dmenu stand-in that opens on the island.
@@ -35,6 +34,10 @@ hl.define_submap("finder", function()
         hl.dispatch(hl.dsp.submap("reset"))
     end)
     hl.bind("S", function()
+        hl.dispatch(hl.dsp.submap("reset"))
+        hl.exec_cmd("qs ipc call launcher summon")
+    end)
+    hl.bind("SHIFT + S", function()
         hl.dispatch(hl.dsp.exec_cmd(menus .. "systemControl.sh"))
         hl.dispatch(hl.dsp.submap("reset"))
     end)
@@ -73,6 +76,22 @@ hl.define_submap("finder", function()
     hl.bind("escape", hl.dsp.submap("reset"))
 end)
 
+-- A bare Super tap opens the overview. Cancel as soon as another key
+-- joins it, including compositor-independent layout switching via Super+Space.
+local superKey
+hl.on("input.keyboard.key", function(code, _, state)
+    if code == 133 or code == 134 then
+        if state == 1 then
+            superKey = hl.get_current_submap() == "" and code or nil
+        elseif state == 0 and superKey == code then
+            superKey = nil
+            hl.exec_cmd("qs ipc call launcher overview")
+        end
+    elseif state == 1 then
+        superKey = nil
+    end
+end)
+
 -- Basic Binds
 -- Voxtype: tap once to record, tap again to transcribe and paste.
 hl.bind("SUPER + Z", hl.dsp.exec_cmd("~/.config/quickshell/bin/dictate"),
@@ -80,9 +99,6 @@ hl.bind("SUPER + Z", hl.dsp.exec_cmd("~/.config/quickshell/bin/dictate"),
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("cliphist wipe"))
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.window.close())
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mainMod .. " + T", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("~/.config/theme/chromium/chromium"))
 -- Shell (Quickshell). Each falls back to the old tool if the shell is down,
 -- so a crashed shell never leaves you without a lock or a launcher.
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("qs kill; qs -d --no-duplicate"))
@@ -108,17 +124,14 @@ hl.bind(mainMod .. " + SHIFT + j", hl.dsp.window.move({ direction = "down" }))
 -- Alt focuses, Alt+Shift moves, Alt+Ctrl resizes. Alt+S opens named sizes.
 require("land.floating").setup(mainMod)
 
--- Workspaces
-for i = 1, 9 do
-    hl.bind(mainMod .. " + " .. i, hl.dsp.focus({ workspace = i }))
-    hl.bind(mainMod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
-end
-hl.bind(mainMod .. " + 0", hl.dsp.focus({ workspace = 10 }))
-hl.bind(mainMod .. " + SHIFT + 0", hl.dsp.window.move({ workspace = 10 }))
+local sessions = require("land.sessions")
+sessions.setup(mainMod)
+require("land.stacks").setup(mainMod)
+require("land.guide").setup()
 
 -- Mouse workspace scroll
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mainMod .. " + mouse_down", function() sessions.step(1) end)
+hl.bind(mainMod .. " + mouse_up", function() sessions.step(-1) end)
 
 -- Brightness
 -- through the shell so the island can show the level (sysfs backlight has no

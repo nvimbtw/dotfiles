@@ -125,8 +125,9 @@ PanelWindow {
                             width: content.width
                             height: 76
         
-                            Flora {
-                                id: plant
+                            Celestial {
+                                id: gauge
+                                name: "gauge"
                                 width: 48
                                 height: 66
                                 anchors.verticalCenter: parent.verticalCenter
@@ -134,7 +135,7 @@ PanelWindow {
                                 Behavior on frame { NumberAnimation { duration: 520 } }
                             }
                             Column {
-                                anchors.left: plant.right
+                                anchors.left: gauge.right
                                 anchors.leftMargin: 18
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 5

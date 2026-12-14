@@ -17,9 +17,9 @@ ColumnLayout {
     property bool completedMove: false
     readonly property bool choosing: movingAddress !== ""
     readonly property int currentWorkspace: Hyprland.focusedWorkspace?.id ?? 0
-    readonly property var spaces: Hyprland.workspaces.values.filter(w => w.id > 0).sort((a, b) => a.id - b.id)
+    readonly property var spaces: Desktops.spaces
     readonly property var windows: Hyprland.toplevels.values.filter(w => w.workspace?.id === currentWorkspace && !w.lastIpcObject?.hidden)
-    readonly property int newWorkspace: Math.max(0, ...spaces.map(w => w.id)) + 1
+    readonly property int newWorkspace: [6,7,8,9,10].find(n => !spaces.some(w => w.id === n)) ?? 0
     spacing: 10
 
     function addressOf(window) {
@@ -38,7 +38,7 @@ ColumnLayout {
         pendingWorkspace = id;
         completedMove = false;
         const expression = "local window = assert(hl.get_window(" + movingAddress + "), 'Window closed'); "
-            + "hl.dispatch(hl.dsp.window.move({ window = window, workspace = " + id + ", follow = false })); "
+            + "require('land.stacks').move(" + id + ", window, false); "
             + "assert(window.workspace and window.workspace.id == " + id + ", 'Window did not move')";
         move.exec(["hyprctl", "eval", expression]);
     }
@@ -54,7 +54,7 @@ ColumnLayout {
             if (code === 0 && status === 0 && sheet.completedMove) {
                 Hyprland.refreshToplevels();
                 Hyprland.refreshWorkspaces();
-                Tablet.announce("Moved " + sheet.movingLabel + " to workspace " + sheet.pendingWorkspace, sheet.pendingWorkspace);
+                Tablet.announce("Moved " + sheet.movingLabel + " to workspace " + Desktops.logical(sheet.pendingWorkspace), sheet.pendingWorkspace);
             } else {
                 Tablet.announce("Couldn’t move " + sheet.movingLabel);
             }
@@ -113,6 +113,7 @@ ColumnLayout {
             }
         }
         TabletButton {
+            visible: sheet.newWorkspace > 0
             label: "+ New workspace"
             enabled: !move.running
             onTapped: sheet.chooseWorkspace(sheet.newWorkspace)

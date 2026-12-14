@@ -4,5 +4,5 @@ PartOf=hypridle.service
 After=hypridle.service
 
 [Service]
-Type=oneshot
-ExecStart=%h/.config/hypr/scripts/suspend-if-locked
+Type=exec
+ExecStart=%h/.config/hypr/scripts/suspend-if-locked --suspend

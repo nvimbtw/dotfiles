@@ -17,11 +17,11 @@ leave notifications deaf, or hang a restart. After edits, ALT+R.
 
 | | file | |
 |---|---|---|
-| **bar** | `bar/Bar.qml` | folio (`II · V`, Fraunces italic), date · time, the rail (net · battery · volume, values on hover or when something is wrong), the leaf (tray; green with a count) |
+| **bar** | `bar/Bar.qml` | folio (`II · V`, Fraunces italic), date · time, the rail (net · battery · volume, values on hover or when something is wrong), a shooting star with the notification count |
 | **island** | `island/Island.qml` | one capsule that springs between views; priority: finder · player · toast · OSD · mode · earbuds just connected · keyboard layout (only when not English — click to switch back) · media (earbuds glyph in place of the cover while connected) · earbuds battery · idle |
 | **finder** | `island/Finder.qml` | apps, windows, run, and `marble-menu` pickers — all grown out of the island |
-| **tray** | `panels/Tray.qml` | notifications as a page; a sprig grows when it is empty |
-| **lock** | `lock/Lock.qml` | stems unfurl up both margins, the blossom over a Fraunces clock |
+| **tray** | `panels/Tray.qml` | notifications as a page; a crescent unfolds when it is empty |
+| **lock** | `lock/Lock.qml` | star charts in the margins, a paper star above a Fraunces clock |
 | **theme** | `Theme.qml` | every colour, font, size and motion constant |
 
 Services (`services/`) are singletons over sysfs, PipeWire, MPRIS,
@@ -112,16 +112,41 @@ directory name is kept from the eww era so tmux, voxtype, the dictation
 bridge and `hypr/land/floating.lua` did not have to change). Or:
 `qs ipc call modes set <source> <label>` / `… clear <source>`.
 
-## Flora
+## Marble · Celestia
 
-`tools/flora.py` draws every leaf, stem and the blossom — hand-inked
-wobble, flat Marble fills a hair off the line, crumpled-paper facets — as
-stepped frames in `assets/flora/`. `components/Flora.qml` plays them back as
-stop-motion. After a palette change:
+The island opens a four-pointed paper star. A meteor marks new notifications.
+The lock screen draws Orion and a crescent opposite a ringed planet. In
+portrait the charts move to opposite corners. The Stats moons fill with use.
+
+`tools/celestia.py` uses the ink and paper drawing helpers from
+`tools/flora.py`. The two collections share the stepped frame player in
+`components/Flora.qml`. The separate greetd login still uses the original
+flowers. After changing the Marble palette, regenerate the shell art and
+restart Quickshell.
 
 ```sh
-python3 ~/.config/quickshell/tools/flora.py ~/.config/quickshell/assets/flora
+python3 -B ~/.config/quickshell/tools/celestia.py
 ```
+
+The desktop uses a crop of the Roman Space Telescope's
+[Orion Nebula](https://science.nasa.gov/asset/roman/orion-nebula/).
+T3 Code uses the quieter protostar detail from the same observation.
+Images by NASA, STScI and Caltech/IPAC. Image processing by Joseph DePasquale,
+Robert Hurt, Alyssa Pagan, Dario Fadda and Maxime Rizzo. The 2560 × 1600
+crops in `~/Pictures/wallpapers/originals/` are the inputs for RMY.
+
+```sh
+cd ~/Programming/Personal/reverse_material_you
+for name in roman-orion roman-orion-protostar; do
+    target/release/reverse_material_you -t marble-dark \
+        -i "$HOME/Pictures/wallpapers/originals/$name.png" \
+        -o "$HOME/Pictures/wallpapers/marble-dark/$name-marble-dark.png"
+done
+cp ~/Pictures/wallpapers/marble-dark/roman-orion-protostar-marble-dark.png ~/.t3/userdata/themes/celestia.png
+```
+
+The wallpaper path lives in `~/.config/theme/wallpaper.conf`. T3 Code keeps
+Celestia and Fern as separate themes.
 
 ## Notifications and D-Bus
 
@@ -187,8 +212,8 @@ Folding the ExpertBook switches Marble to its tablet controls. The island
 briefly shows the mode at its usual height. Tap the island for Apps, the
 workspace numeral for Workspaces, or use the right-side bar for the
 screenshot button, on-screen keyboard, Voxtype, rotation lock, brightness
-and volume, and tablet settings. Hold the lock icon to lock the session.
-Drag the textured grip below those shortcuts up or down to switch to the next or previous workspace with a vertical slide.
+and volume, and tablet settings. Tap the lock icon to lock the session.
+Swipe the textured pad up for the next workspace or down for the previous one.
 In Workspaces, tap a workspace to switch
 there, or tap **Move** beside a window and choose an existing workspace or
 **New workspace**. **Go there** on the island follows a move.
@@ -198,9 +223,19 @@ US/Slovenian keymap. The first key press builds its helper using a C compiler,
 `wayland-scanner`, and the Wayland and libxkbcommon headers. Tap the password
 field on the session lock to type there.
 Voxtype dictates into Finder when it is open and into the focused app otherwise.
-Tablet settings contains the mode override. From a terminal, `qs ipc call tablet mode tablet` previews the
-tablet controls and `qs ipc call tablet mode auto` returns to hinge detection.
+If the rail is missing, touch and hold the shooting star at the top
+right for 0.6 seconds. Tablet settings can force either mode until the
+next hinge change. From a terminal, `qs ipc call tablet mode tablet` shows
+the tablet controls and `qs ipc call tablet mode auto` restores detection.
 
+`qs ipc call tablet status` reports the fold state and its source.
+`intel-hid` reads the current switch state on startup, after events and
+every five seconds. Before the kernel registers the switch or if access
+is unavailable, `hyprland` uses the last event from `bin/tablet-switch`.
+The ExpertBook uses `tools/udev/99-marble-tablet.rules` in
+`/etc/udev/rules.d/` to give x_x read access to that switch alone.
+Run `python3 -B tests/test_tablet.py` and `sh tests/pad-test.sh` from
+the Quickshell directory to check the sensors and touch gestures.
 
 Hold the workspace pad to open app actions in the island. The pad widens
 inward, and lifting your finger leaves the menu open. Swipe up or down to

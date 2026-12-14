@@ -141,14 +141,47 @@ Rectangle {
             color: Theme.hairline
         }
 
-        // The tray: a leaf. Muted when there is nothing; green when there is.
+        // A shooting star retraces its path on arrival.
         RailItem {
-            icon: Notifs.dnd ? "󰂛" : "󰌪"
+            icon: "󰂛"
+            artwork: Notifs.dnd ? null : comet
+            Component {
+                id: comet
+                Celestial {
+                    id: trail
+                    name: "meteor"
+                    width: 28
+                    height: 14
+                    stepMs: 55
+                    opacity: Notifs.count ? 1 : 0.65
+                    Component.onCompleted: rest()
+                    Connections {
+                        target: Notifs
+                        function onArrived(n) { trail.play(); }
+                    }
+                }
+            }
             label: Notifs.count > 0 ? String(Notifs.count) : ""
-            tone: Notifs.dnd ? Theme.muted : Notifs.count > 0 ? Theme.leaf : Theme.muted
+            tone: Notifs.dnd || !Notifs.count ? Theme.muted : Theme.sand
             labelTone: tone
             reveal: Notifs.count > 0
             onClicked: bar.trayRequested()
+        }
+    }
+
+    // Keep a thumb-sized way back to tablet controls if no hinge event
+    // arrives. Mouse clicks still go through to the tray's normal handler.
+    Item {
+        anchors.right: parent.right
+        width: 40
+        height: parent.height
+        visible: !Tablet.active
+        TapHandler {
+            acceptedDevices: PointerDevice.TouchScreen
+            gesturePolicy: TapHandler.WithinBounds
+            longPressThreshold: 0.6
+            onLongPressed: Tablet.changeMode("tablet")
+            onTapped: bar.trayRequested()
         }
     }
 }

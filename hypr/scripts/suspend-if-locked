@@ -1,8 +1,103 @@
-#!/usr/bin/env bash
-# Hypridle exposes the compositor's actual lock state over ScreenSaver D-Bus.
-# Check at expiry as well as canceling on unlock, to cover a queued timer job.
-set -euo pipefail
-state="$(busctl --user --timeout=3 call org.freedesktop.ScreenSaver \
-    /org/freedesktop/ScreenSaver org.freedesktop.ScreenSaver GetActive)" || exit 0
-[[ "$state" == "b true" ]] || exit 0
-exec systemctl suspend
+#!/usr/bin/python3
+"""Check automatic sleep after the lock timer expires. Never force suspend."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import time
+
+T3_DATA = Path(os.environ.get("T3CODE_HOME", Path.home() / ".t3")) / "userdata"
+RETRY_SECONDS = 15
+
+
+def query(*args):
+    return json.loads(subprocess.check_output(args, timeout=5))
+
+
+def locked():
+    return query("hyprctl", "-j", "locked")["locked"] is True
+
+
+def sleep_blockers():
+    result = query("busctl", "--system", "--timeout=3", "--json=short", "call",
+                   "org.freedesktop.login1", "/org/freedesktop/login1",
+                   "org.freedesktop.login1.Manager", "ListInhibitors")
+    return [who for what, who, _, mode, _, _ in result["data"][0]
+            if "sleep" in what.split(":") and mode in ("block", "block-weak")]
+
+
+def t3_work(data=T3_DATA):
+    # Ignore stale records left by a dead server. Never read conversation text.
+    try:
+        pid = json.loads((data / "server-runtime.json").read_text())["pid"]
+        os.kill(pid, 0)
+    except (FileNotFoundError, ProcessLookupError):
+        return []
+
+    db = sqlite3.connect((data / "statev2.sqlite").as_uri() + "?mode=ro",
+                         uri=True, timeout=1)
+    try:
+        # A provider-native child can still be active after its parent returns.
+        return [table for table in ("runs", "subagents", "provider_turns")
+                if db.execute(f"""
+                    SELECT 1 FROM orchestration_v2_projection_{table}
+                    WHERE completed_at IS NULL
+                      AND status IN ('queued', 'pending', 'preparing', 'starting',
+                                     'running', 'waiting')
+                    LIMIT 1
+                """).fetchone()]
+    finally:
+        db.close()
+
+
+def reasons(*, diagnostic=False):
+    result = []
+    monitors = query("hyprctl", "-j", "monitors")
+    if not monitors or any(m["dpmsStatus"] for m in monitors):
+        result.append("display awake")
+    blockers = sleep_blockers()
+    if blockers:
+        result.append("sleep inhibited by " + ", ".join(blockers))
+    # Avoid polling the database throughout a long run with a live inhibitor.
+    if result and not diagnostic:
+        return result
+    work = t3_work()
+    if work:
+        result.append("active T3 Code " + ", ".join(work))
+    return result
+
+
+def wait_for_sleep():
+    last = None
+    while True:
+        try:
+            if not locked():
+                return
+            why = reasons()
+            if not why:
+                if not locked():
+                    return
+                # Let logind catch new inhibitors acquired during the checks.
+                if subprocess.run(["systemctl", "--check-inhibitors=yes", "suspend"]).returncode == 0:
+                    return
+                why = ["suspend declined"]
+        except (OSError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as exc:
+            why = [f"could not confirm safe sleep: {exc}"]
+        if why != last:
+            print("Waiting:", " / ".join(why), flush=True)
+            last = why
+        time.sleep(RETRY_SECONDS)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suspend", action="store_true", help="wait for blockers and suspend")
+    args = parser.parse_args()
+    if args.suspend:
+        wait_for_sleep()
+    else:
+        print("Locked:", locked())
+        print("Sleep blockers:", " / ".join(reasons(diagnostic=True)) or "none")

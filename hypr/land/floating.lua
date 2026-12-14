@@ -131,4 +131,12 @@ function M.setup(mod)
     M.finish()
 end
 
+function M.restoreGeometry(window, rect)
+    if eligible(window) then apply(window, rect, false) end
+end
+
+function M.medium(window)
+    if eligible(window) then apply(window, G.preset("m", area(window)), true) end
+end
+
 return M

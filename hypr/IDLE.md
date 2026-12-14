@@ -1,34 +1,47 @@
-# Idle locking and suspend
+# Locking, display power and automatic sleep
 
-Hypridle runs as a supervised user service and starts with Hyprland.
+Press **Alt+Y** to lock before stepping away. Leave the lid open for background
+work. The separate lid policy requests hibernation.
 
-- After 10 minutes idle, it opens the existing Hyprlock screen.
-- Every actual lock starts `hyprlock-suspend.timer` for 5 minutes.
-- Unlocking cancels that timer and any queued suspend service.
-- `Alt+Y` stays unchanged: Hypridle detects that manual Wayland lock too.
+- Hypridle locks after 10 minutes without input. Players that request an
+  idle inhibitor keep the desktop unlocked during playback. Alt+Y still
+  locks immediately, even during a movie.
+- A confirmed Wayland lock starts a fresh 60-second inactivity timer. Quickshell
+  turns the displays off when it expires. Keyboard or pointer activity wakes
+  them at the lock screen and starts a new minute of inactivity.
+- After 5 minutes locked, automatic suspend requires a dark display, no blocking
+  sleep inhibitors and no active T3 Code work. The service retries every 15
+  seconds until those conditions hold. Unlocking cancels the timer and service.
 
-Automatic locking followed by five locked minutes gives roughly 15 minutes
-from last activity to suspend. Manually locking gives five minutes from lock
-to suspend, regardless of how long the desktop was idle beforehand. Input
-while still locked does not postpone this timer; unlocking cancels it.
+T3 Code normally holds a system sleep inhibitor across all workspaces. When
+there is no inhibitor, the guard also checks the running local T3 server's
+SQLite database read-only for unfinished runs, subagents and provider turns.
+This covers app-owned and provider-native children independently of their
+parent. If the check fails, the guard waits and retries. The guard checks the
+compositor lock again before requesting suspend with inhibitor checks enabled.
 
-Before sleep, Hypridle starts Hyprlock if needed and holds a delay inhibitor
-until the compositor confirms the lock. On wake, it turns displays back on.
-Resuming activity never unlocks the screen. Normal application idle inhibitors
-remain respected by the idle-lock listener.
+Hypridle starts with Hyprland. Its lock and unlock hooks cover the Quickshell
+locker and the Hyprlock fallback. The display service and suspend timer run
+only during a lock. Keep them disabled at login. Hypridle also requests a lock
+before sleep and powers displays back on after resume.
 
-The suspend service rechecks Hypridle's `org.freedesktop.ScreenSaver.GetActive`
-state at expiry. If the screen is unlocked or Hypridle is unavailable, it does
-nothing. The lock timer belongs to `hypridle.service` and is stopped with it.
-It is intentionally not enabled at login.
+## Diagnostics
 
-Edit `hypridle.conf` for idle locking, or
-`systemd/user/hyprlock-suspend.timer` for the locked duration. Apply changes:
+Run these from ~/.config. The guard without arguments only reports status.
+
+```sh
+hypr/scripts/suspend-if-locked
+systemctl --user status hypridle.service
+journalctl --user -u hyprlock-display.service -u hyprlock-suspend.service -b
+python3 -B hypr/tests/test_suspend.py
+```
+
+The desktop timeout is in `hypr/hypridle.conf`, the display timeout in
+`hypr/scripts/locked-display.qml` and the sleep delay in
+`systemd/user/hyprlock-suspend.timer`. After editing the units or Hypridle
+configuration, run these while unlocked.
 
 ```sh
 systemctl --user daemon-reload
 systemctl --user restart hypridle.service
 ```
-
-Check status with `systemctl --user status hypridle.service` and, while locked,
-`systemctl --user list-timers hyprlock-suspend.timer`.

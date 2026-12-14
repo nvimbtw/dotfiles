@@ -1,12 +1,12 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import ".."
+import "../services"
 
-// The folio, as before: "II · V" — which page you are on, of how many —
-// in Fraunces italic. The current numeral carries the primary; the count
-// recedes. When the page changes the numeral slides sideways with the
-// workspace: the old one leaves the way you moved, the new one follows.
+// Keep the folio on touch screens. On desktop the first five workspaces stay in
+// fixed positions, with numbered workspaces appended as they appear.
 Item {
     id: root
 
@@ -18,7 +18,7 @@ Item {
     Accessible.name: "Workspaces"
     Accessible.onPressAction: if (touchMode) tapped()
 
-    readonly property var spaces: Hyprland.workspaces.values.filter(w => w.id > 0).sort((a, b) => a.id - b.id)
+    readonly property var spaces: Desktops.spaces
     readonly property int activeId: Hyprland.focusedWorkspace?.id ?? 1
     readonly property int position: Math.max(1, spaces.findIndex(w => w.id === activeId) + 1)
     readonly property int total: Math.max(1, spaces.length)
@@ -35,8 +35,91 @@ Item {
         return s;
     }
 
-    implicitWidth: touchMode ? Math.max(48, row.implicitWidth + 12) : row.implicitWidth
+    implicitWidth: touchMode ? Math.max(48, row.implicitWidth + 12) : homes.implicitWidth
     implicitHeight: touchMode ? Theme.barHeight : 22
+
+    Row {
+        id: homes
+        visible: !root.touchMode
+        anchors.centerIn: parent
+        spacing: 3
+        Repeater {
+            model: root.spaces
+            Item {
+                id: slot
+                required property var modelData
+                readonly property int number: modelData.number
+                readonly property bool current: root.activeId === modelData.id
+                readonly property int count: modelData.windows.length
+                readonly property bool free: number >= 2 && number <= 4
+                readonly property string app: free && count
+                    ? (modelData.windows[0]?.lastIpcObject?.class ?? "") : ""
+                readonly property string glyph: ({
+                    1: "\uf121", 5: "\uf025"
+                })[number] ?? Desktops.glyph(app)
+                readonly property color ink: modelData.urgent ? Theme.terracotta : current ? Theme.primary : Theme.inkDim
+                readonly property string appIcon: {
+                    if (!app || glyph) return "";
+                    const name = DesktopEntries.heuristicLookup(app)?.icon || app;
+                    return Quickshell.iconPath(name, true) || Quickshell.iconPath(app.toLowerCase(), true) || "";
+                }
+                width: 21
+                height: 22
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 1
+                    visible: !slot.appIcon
+                    text: slot.glyph || (slot.free ? (slot.count ? "\uf2d0" : root.roman(slot.number)) : slot.number)
+                    font.family: slot.free && !slot.count ? Theme.serif : slot.number <= 5 ? Theme.icons : Theme.mono
+                    font.italic: slot.free && !slot.count
+                    font.pixelSize: slot.free && !slot.count ? 12 : 13
+                    color: slot.ink
+                    opacity: slot.current || slot.count ? 1 : 0.45
+                }
+                Image {
+                    visible: !!slot.appIcon
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 2
+                    width: 15
+                    height: 15
+                    source: slot.appIcon
+                    sourceSize: Qt.size(32, 32)
+                    fillMode: Image.PreserveAspectFit
+                    layer.enabled: visible
+                    layer.effect: MultiEffect {
+                        saturation: -1
+                        colorization: 1
+                        colorizationColor: slot.ink
+                    }
+                }
+                Rectangle {
+                    visible: !!slot.appIcon && slot.modelData.urgent
+                    width: 5; height: 5; radius: 3
+                    anchors.right: parent.right
+                    color: Theme.terracotta
+                }
+                Row {
+                    // The wider code glyph and app images sit on the half-pixel.
+                    readonly property real center: slot.glyph === "\uf121" || slot.appIcon
+                        ? slot.width / 2 : Math.floor(slot.width / 2)
+                    x: center - width / 2
+                    y: 18
+                    spacing: 2
+                    Repeater {
+                        model: Math.min(4, Math.max(0, slot.count - 1))
+                        Rectangle {
+                            width: 2; height: 2; radius: 1
+                            color: slot.current ? Theme.primary : Theme.muted
+                        }
+                    }
+                }
+                TapHandler {
+                    enabled: !root.touchMode
+                    onTapped: Hyprland.dispatch("hl.dsp.focus({ workspace = " + slot.modelData.id + " })")
+                }
+            }
+        }
+    }
 
     // page turn
     property int shown: position
@@ -55,6 +138,7 @@ Item {
 
     Row {
         id: row
+        visible: root.touchMode
         anchors.centerIn: parent
         spacing: 7
 
@@ -135,9 +219,9 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: wheel => {
-            const direction = wheel.angleDelta.y > 0 ? "e-1" : "e+1";
-            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({ workspace = "' + direction + '" })'
-                : "workspace " + direction);
+            const direction = wheel.angleDelta.y > 0 ? -1 : 1;
+            const target = root.spaces[(root.position - 1 + direction + root.total) % root.total];
+            if (target) Hyprland.dispatch("hl.dsp.focus({ workspace = " + target.id + " })");
         }
     }
 }

@@ -89,8 +89,14 @@ apply() {
   #    Hyprland restart picks them up again.
   if command -v hyprctl >/dev/null 2>&1 && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     local args=()
-    while IFS= read -r kv; do [[ -n $kv ]] && args+=("keyword" "${kv%%=*}" "${kv#*=}" ";"); done \
-      < "$CURRENT/hyprland-borders"
+    while IFS='=' read -r key value; do
+      [[ -n $key ]] || continue
+      args+=("keyword" "$key" "$value" ";")
+      case "$key" in
+        general:col.active_border) args+=("keyword" group:col.border_active "$value" ";") ;;
+        general:col.inactive_border) args+=("keyword" group:col.border_inactive "$value" ";") ;;
+      esac
+    done < "$CURRENT/hyprland-borders"
     poke hyprland hyprctl --batch "$(printf '%s ' "${args[@]}")"
   fi
 

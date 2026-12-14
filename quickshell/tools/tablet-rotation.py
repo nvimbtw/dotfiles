@@ -10,27 +10,35 @@ import time
 display = import_module("display-layout")
 
 
-def read_orientation(sensor):
-    x, y, z = [int((sensor / f"in_accel_{axis}_raw").read_text()) for axis in "xyz"]
-    # Near-flat devices retain their previous orientation. A clear lead on
-    # one axis keeps diagonal holds and brief movements from flipping it.
-    if abs(x) > 1.25 * max(abs(y), abs(z)):
+def orientation_for(x, y, z):
+    # Ignore jolts and incomplete samples while the hinge is moving.
+    if not 7.5**2 <= x * x + y * y + z * z <= 12**2:
+        return None
+    # Keep the last orientation near flat. Once tilted past about 30 degrees,
+    # only compare the two axes in the plane of the screen.
+    if 3 * (x * x + y * y) < z * z:
+        return None
+    if abs(x) > 1.25 * abs(y):
         return 1 if x > 0 else 3
-    if abs(y) > 1.25 * max(abs(x), abs(z)):
+    if abs(y) > 1.25 * abs(x):
         return 2 if y > 0 else 0
     return None
 
 
 def watch():
     sensor = next(Path("/sys/bus/iio/devices").glob("*/in_accel_x_raw")).parent
+    scale = float((sensor / "in_accel_scale").read_text())
+    axes = [sensor / f"in_accel_{axis}_raw" for axis in "xyz"]
     last = pending = None
+    count = 0
     while True:
-        orientation = read_orientation(sensor)
-        if orientation is not None and orientation == pending and orientation != last:
+        orientation = orientation_for(*(int(axis.read_text()) * scale for axis in axes))
+        count = count + 1 if orientation == pending else 1
+        if orientation is not None and count >= 3 and orientation != last:
             print(orientation, flush=True)
             last = orientation
         pending = orientation
-        time.sleep(0.35)
+        time.sleep(0.1)
 
 
 def apply_rotation(transform):

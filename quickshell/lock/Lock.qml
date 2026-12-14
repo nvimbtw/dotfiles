@@ -9,8 +9,8 @@ import "../components"
 import "../tablet"
 import ".."
 
-// The lock: the page itself, opaque, nothing showing through. Two stems
-// climb the side margins and unfurl as it comes up; the blossom opens above
+// The lock: the page itself, opaque, nothing showing through. Two charts
+// unfold in the margins as it comes up. A paper star opens above
 // a Fraunces clock; one hairline field takes the password.
 //
 // Safety: `qs ipc call lock test` locks with a 20-second dead-man timer that
@@ -95,26 +95,42 @@ Scope {
         WlSessionLockSurface {
             id: surface
             color: Theme.page
+            // Tapping the field asks for keys; they show only in tablet mode,
+            // and fold away again if the hinge opens back to a laptop.
             property bool keyboardOpen: false
+            readonly property bool showKeyboard: keyboardOpen && Tablet.active
 
-            // margins of flora: rooted in the bottom corners
-            Flora {
+            Connections {
+                target: session
+                function onLockedChanged() {
+                    surface.keyboardOpen = false;
+                }
+            }
+
+            // Leave the clock and field clear of both charts in portrait too.
+            Celestial {
                 id: left
-                name: "lock-left"
+                name: "left"
+                readonly property bool portrait: parent.height > parent.width
                 anchors.left: parent.left
-                anchors.bottom: parent.bottom
-                height: parent.height * 0.78
+                anchors.top: portrait ? parent.top : undefined
+                anchors.bottom: portrait ? undefined : parent.bottom
+                transform: Scale {
+                    origin.y: left.height / 2
+                    yScale: left.portrait ? -1 : 1
+                }
+                height: Math.min(parent.height * 0.78, parent.width * 0.30 * 640 / 300)
                 width: height * 300 / 640
                 stepMs: 95
                 delay: 120
                 opacity: 0.8
             }
-            Flora {
+            Celestial {
                 id: right
-                name: "lock-right"
+                name: "right"
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: parent.height * 0.62
+                height: Math.min(parent.height * 0.62, parent.width * 0.27 * 640 / 300)
                 width: height * 300 / 640
                 stepMs: 95
                 delay: 380
@@ -124,7 +140,7 @@ Scope {
             ColumnLayout {
                 id: stack
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: surface.keyboardOpen ? -keyboardPanel.height / 2 : -40
+                anchors.verticalCenterOffset: surface.showKeyboard ? -keyboardPanel.height / 2 : -40
                 spacing: 0
                 opacity: 0
                 Component.onCompleted: fadeIn.start()
@@ -137,9 +153,8 @@ Scope {
                     easing.type: Easing.OutCubic
                 }
 
-                Flora {
+                Celestial {
                     id: mark
-                    name: "blossom"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 44
@@ -175,13 +190,6 @@ Scope {
                     implicitWidth: 260
                     implicitHeight: 40
 
-                    TapHandler {
-                        onTapped: {
-                            input.forceActiveFocus();
-                            surface.keyboardOpen = true;
-                        }
-                    }
-
                     TextInput {
                         id: input
                         anchors.fill: parent
@@ -204,6 +212,16 @@ Scope {
                         }
                         onAccepted: confirm()
                         Keys.onEscapePressed: text = ""
+
+                        // On the input itself: a handler on the field behind it
+                        // never sees the tap, because the input takes it first.
+                        TapHandler {
+                            onTapped: {
+                                input.forceActiveFocus();
+                                if (Tablet.active)
+                                    surface.keyboardOpen = true;
+                            }
+                        }
                     }
 
                     Text {
@@ -259,7 +277,7 @@ Scope {
 
             Rectangle {
                 id: keyboardPanel
-                visible: surface.keyboardOpen
+                visible: surface.showKeyboard
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 12
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -302,7 +320,7 @@ Scope {
             Text {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 34
-                visible: !surface.keyboardOpen
+                visible: !surface.showKeyboard
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Battery.icon + "  " + Battery.capacity + "%"
                 color: Battery.low ? Theme.terracotta : Theme.muted

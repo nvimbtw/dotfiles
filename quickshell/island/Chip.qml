@@ -56,7 +56,7 @@ IslandView {
         }
     }
 
-    Flora {
+    Celestial {
         id: mark
         opacity: chip.showMark ? 1 : 0
         visible: opacity > 0.01
@@ -65,7 +65,6 @@ IslandView {
                 duration: Theme.fast
             }
         }
-        name: "blossom"
         anchors.centerIn: parent
         width: 19
         height: 19

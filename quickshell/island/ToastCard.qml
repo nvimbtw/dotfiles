@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Notifications
 import "../services"
+import "../components"
 import ".."
 
 // A notification, as the island grown into a card. The eyebrow says who;
@@ -14,7 +15,12 @@ IslandView {
 
     property var n: Notifs.toast
     property var shown: null
-    onNChanged: if (n) shown = n    // keep painting the old one while it fades
+    onNChanged: if (n) {
+        shown = n;
+        if (active)
+            meteor.play();
+    }
+    onActiveChanged: if (active) meteor.play()
 
     readonly property bool critical: shown?.urgency === NotificationUrgency.Critical
     readonly property var actions: (shown?.actions ?? []).filter(a => a.identifier !== "default")
@@ -71,6 +77,13 @@ IslandView {
                 font.letterSpacing: 1.2
                 elide: Text.ElideRight
                 Layout.fillWidth: true
+            }
+            Celestial {
+                id: meteor
+                name: "meteor"
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 16
+                stepMs: 55
             }
             Text {
                 text: hover.hovered ? "󰅖" : "now"

@@ -5,6 +5,7 @@ import ".."
 Item {
     id: root
 
+    property Component artwork
     property string icon
     property string label
     property string detail
@@ -15,7 +16,7 @@ Item {
     signal clicked
 
     implicitHeight: 20
-    implicitWidth: glyph.implicitWidth + (reveal && label ? 8 + value.implicitWidth : 0)
+    implicitWidth: glyph.width + (reveal && label ? 8 + value.implicitWidth : 0)
     clip: true
 
     Behavior on implicitWidth {
@@ -26,16 +27,20 @@ Item {
         }
     }
 
-    Text {
+    Loader {
         id: glyph
         anchors.verticalCenter: parent.verticalCenter
-        text: root.icon
-        color: root.tone
-        font.family: Theme.icons
-        font.pixelSize: Theme.textLg
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.base
+        sourceComponent: root.artwork ?? iconText
+    }
+    Component {
+        id: iconText
+        Text {
+            text: root.icon
+            color: root.tone
+            font.family: Theme.icons
+            font.pixelSize: Theme.textLg
+            Behavior on color {
+                ColorAnimation { duration: Theme.base }
             }
         }
     }

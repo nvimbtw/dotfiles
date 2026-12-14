@@ -40,6 +40,8 @@ hl.config({
     misc = {
         force_default_wallpaper = 1,
         disable_hyprland_logo = true,
+        key_press_enables_dpms = true,
+        mouse_move_enables_dpms = true,
         -- vfr = true,
         disable_autoreload = true
     },
@@ -52,6 +54,8 @@ hl.config({
         kb_layout = "us,si",
         kb_options = "caps:swapescape,grp:win_space_toggle",
         follow_mouse = 1,
+        -- Allow drops from Alt+E onto exposed windows underneath Thunar.
+        special_fallthrough = true,
         sensitivity = 0,
         touchpad = {
             natural_scroll = true,

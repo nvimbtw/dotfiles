@@ -10,13 +10,15 @@ import ".."
 Item {
     id: root
 
+    property string collection: "flora"
     property string name: "sprig"
     property int stepMs: Theme.stepMs
     property int frame: 0
     property int direction: 1
     property real delay: 0
 
-    readonly property string base: Quickshell.shellDir + "/assets/flora/" + name + "/"
+    readonly property string directory: Quickshell.shellDir + "/assets/" + collection + "/"
+    readonly property string base: directory + name + "/"
     readonly property var manifest: {
         try {
             return JSON.parse(manifestFile.text())[name] ?? ({ frames: 1, width: 160, height: 260 });
@@ -31,6 +33,7 @@ Item {
     implicitHeight: manifest.height
 
     function play() {
+        ticker.stop();
         direction = 1;
         frame = 0;
         delayTimer.restart();
@@ -48,7 +51,7 @@ Item {
 
     FileView {
         id: manifestFile
-        path: Quickshell.shellDir + "/assets/flora/manifest.json"
+        path: root.directory + "manifest.json"
         blockLoading: true
     }
 

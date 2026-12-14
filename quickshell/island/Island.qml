@@ -36,8 +36,8 @@ Item {
     property bool budsNews: false        // a device just connected
     property bool privacyNews: false     // something just started listening/watching
     property bool privacyPeek: false     // the pointer is on the privacy dots
-    readonly property bool expanded: kind === "context" || kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot" || (kind === "tablet" && Tablet.destination > 0)
-    readonly property bool wantsKeyboard: kind === "launcher"
+    readonly property bool expanded: kind === "sessions" || kind === "guide" || kind === "switcher" || kind === "context" || kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot" || (kind === "tablet" && Tablet.destination > 0)
+    readonly property bool wantsKeyboard: kind === "launcher" || kind === "sessions"
 
     readonly property var candidates: [
         [Timers.done, "timerDone", 3],
@@ -59,10 +59,10 @@ Item {
     onPeersChanged: {
         if (!peers.includes(preferred)) preferred = peers[0] ?? "";
     }
-    readonly property string control: contextOpen ? "context" : launcherOpen ? "launcher" : playerOpen ? "player"
+    readonly property string control: guideView.page !== "off" && !Tablet.locked && !launcherOpen && !contextOpen ? "guide" : stackView.showing ? "switcher" : contextOpen ? "context" : launcherOpen ? (finderMode === "sessions" ? "sessions" : "launcher") : playerOpen ? "player"
         : timerOpen && Timers.active ? "timerCard"
         : ["choice", "applying", "confirm"].includes(Activity.phase) ? "hdmi" : ""
-    readonly property string kind: control || (showTabletStatus && !Tablet.locked && Tablet.message ? "tablet" : "")
+    readonly property string kind: control || (Desktops.message && !Tablet.locked ? "sessionNotice" : "") || (showTabletStatus && !Tablet.locked && Tablet.message ? "tablet" : "")
         || (peers.includes(preferred) ? preferred : peers[0]) || "idle"
     Binding {
         target: Tablet
@@ -87,6 +87,10 @@ Item {
     })[Activity.git?.operation] ?? "\uf418"
 
     readonly property var views: ({
+            sessions: sessionPicker,
+            sessionNotice: sessionNoticeView,
+            guide: guideView,
+            switcher: stackView,
             tablet: tabletView,
             context: contextView,
             hdmi: hdmiView, docker: dockerView, git: gitView,
@@ -242,6 +246,9 @@ Item {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
+            if (event.name === "custom" && event.data.startsWith("marble-guide "))
+                guideView.page = event.data.split(" ")[1];
+            if (event.name === "custom") stackView.update(event.data);
             if (event.name === "activewindow" && event.data.startsWith("com.t3tools.T3Code") && Notifs.agent)
                 Notifs.clearAgent();
         }
@@ -590,6 +597,40 @@ Item {
                     }
                 }
             }
+        }
+        SessionPicker {
+            id: sessionPicker
+            active: island.kind === "sessions"
+            maxHeight: island.availableHeight
+            maxWidth: island.availableWidth
+            onCloseRequested: island.launcherOpen = false
+        }
+        IslandView {
+            id: sessionNoticeView
+            active: island.kind === "sessionNotice"
+            implicitWidth: Math.min(island.availableWidth, sessionLabel.implicitWidth + 32)
+            implicitHeight: 24
+            Text {
+                id: sessionLabel
+                anchors.centerIn: parent
+                text: Desktops.message
+                textFormat: Text.PlainText
+                color: Theme.primary
+                font.family: Theme.sans
+                font.pixelSize: 13
+            }
+        }
+        ShortcutGuide {
+            id: guideView
+            active: island.kind === "guide"
+            maxHeight: island.availableHeight
+            maxWidth: island.availableWidth
+        }
+        StackSwitcher {
+            id: stackView
+            active: island.kind === "switcher"
+            maxHeight: island.availableHeight
+            maxWidth: island.availableWidth
         }
         IdleView {
             id: idleView

@@ -89,10 +89,12 @@ IslandView {
     // the network waiting for its password (wifi mode)
     property var wifiAsk: null
     readonly property bool password: (mode === "pick" && (req?.password ?? false)) || (mode === "wifi" && wifiAsk !== null)
-    readonly property string prompt: mode === "pick" ? (req?.prompt ?? "") : mode === "windows" ? "Windows" : mode === "run" ? "Run" : mode === "timer" ? "Timer" : mode === "wifi" ? (wifiAsk ? "Password" : "Wi-Fi") : ""
+    readonly property string prompt: mode === "pick" ? (req?.prompt ?? "") : mode === "summon" ? "Summon" : mode === "windows" ? "Windows" : mode === "run" ? "Run" : mode === "timer" ? "Timer" : mode === "wifi" ? (wifiAsk ? "Password" : "Wi-Fi") : ""
     readonly property string placeholder: {
         if (mode === "pick")
             return req?.placeholder || (password ? "Password" : (req?.items?.length ? "Filter…" : "Type…"));
+        if (mode === "summon")
+            return "Bring a window here…";
         if (mode === "windows")
             return "Go to…";
         if (mode === "run")
@@ -170,15 +172,18 @@ IslandView {
             out.sort((a, b) => b.s - a.s);
             return out.map(x => x.it);
         }
-        if (mode === "windows") {
-            const wins = Hyprland.toplevels.values.map(t => ({
+        if (mode === "windows" || mode === "summon") {
+            const wins = Hyprland.toplevels.values.filter(t => mode !== "summon" ||
+                    (t.workspace?.id > 0 && t.workspace.id !== Hyprland.focusedWorkspace?.id && !t.lastIpcObject?.pinned)
+                ).map(t => ({
                         label: t.title || "(untitled)",
                         sub: t.lastIpcObject?.class ?? "",
                         icon: iconFor(t.lastIpcObject?.class ?? ""),
-                        ws: t.workspace?.id ?? 0,
+                        ws: Desktops.logical(t.workspace?.id ?? 0),
+                        session: Desktops.owner(t.workspace?.id ?? 0),
                         address: t.address
                     }));
-            const f = !q ? wins : wins.filter(w => score(w.label, q) > 0 || score(w.sub, q) > 0);
+            const f = !q ? wins : wins.filter(w => score(w.label, q) > 0 || score(w.sub, q) > 0 || score(w.session?.name ?? "", q) > 0);
             const roman = n => [["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]].reduce((acc, [k, v]) => {
                     while (n >= v) {
                         acc += k;
@@ -186,8 +191,10 @@ IslandView {
                     }
                     return acc;
                 }, "");
-            return f.sort((a, b) => a.ws - b.ws).map(w => Object.assign(w, {
-                        sub: w.sub.split(".").pop().toLowerCase() + (w.ws > 0 ? "  ·  " + roman(w.ws) : "")
+            const rank = w => !w.session || w.session.id === Desktops.current ? -1 : w.session.id;
+            return f.sort((a, b) => rank(a) - rank(b) || a.ws - b.ws).map(w => Object.assign(w, {
+                        sub: (Desktops.items.length > 1 ? (w.session?.name ?? "Shared") + "  ·  " : "")
+                            + w.sub.split(".").pop().toLowerCase() + (w.ws > 0 ? "  ·  " + roman(w.ws) : "")
                     }));
         }
         if (mode === "wifi") {
@@ -311,9 +318,13 @@ IslandView {
             return;
         if (row.timer) {
             Timers.start(row.timer.ms, row.timer.label);
-        } else if (mode === "windows") {
-            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({ window = "address:0x' + row.address + '" })'
-                : "focuswindow address:0x" + row.address);
+        } else if (mode === "windows" || mode === "summon") {
+            // Keep the address even if closing the finder rebuilds the results.
+            windowFocus.destination = mode === "summon" ? (Hyprland.focusedWorkspace?.id ?? 0) : 0;
+            windowFocus.address = row.address;
+            closeRequested();
+            windowFocus.restart();
+            return;
         } else if (row.run) {
             Quickshell.execDetached(["sh", "-c", row.run]);
         } else if (row.app) {
@@ -323,6 +334,32 @@ IslandView {
             row.app.execute();
         }
         closeRequested();
+    }
+
+    // Let the island release its exclusive keyboard grab before focusing a
+    // stack member. Enter the workspace first so its saved focus cannot win.
+    Timer {
+        id: windowFocus
+        property string address
+        property int destination
+        interval: 50
+        onTriggered: {
+            const target = Hyprland.toplevels.values.find(t => t.address === address);
+            if (!target || root.active || !/^[0-9a-f]+$/i.test(address)) return;
+            if (destination > 0) {
+                Quickshell.execDetached(["hyprctl", "eval",
+                    'require("land.stacks").summon("0x' + address + '", ' + destination + ')']);
+                return;
+            }
+            const selector = "address:0x" + address;
+            if (target.workspace?.id > 0 && target.workspace.id !== Hyprland.focusedWorkspace?.id) {
+                const ws = target.workspace.id;
+                Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.focus({ workspace = " + ws + " })"
+                    : "workspace " + ws);
+            }
+            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({ window = "' + selector + '" })'
+                : "focuswindow " + selector);
+        }
     }
 
     function reset() {
@@ -365,9 +402,8 @@ IslandView {
         width: parent.width
         height: 58
 
-        Flora {
+        Celestial {
             id: mark
-            name: "blossom"
             x: 20
             anchors.verticalCenter: parent.verticalCenter
             width: 24
@@ -569,6 +605,7 @@ IslandView {
                     verticalCenter: parent.verticalCenter
                 }
                 width: Math.min(implicitWidth, parent.width * 0.42)
+                textFormat: Text.PlainText
                 text: rowItem.modelData.sub ?? ""
                 color: Theme.muted
                 font.family: Theme.sans

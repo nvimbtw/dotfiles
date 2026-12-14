@@ -6,7 +6,7 @@ import ".."
 
 // The timer, grown — and the same card when it rings. Running: the label,
 // the time left set large in Fraunces, a hairline of progress, and three
-// quiet controls. Rung: the blossom opens, "Time" in the serif, and the
+// quiet controls. Rung: the star unfolds, "Time" in the serif, and the
 // choice of stopping or another minute.
 IslandView {
     id: root
@@ -56,10 +56,9 @@ IslandView {
         RowLayout {
             Layout.fillWidth: true
             spacing: 14
-            Flora {
+            Celestial {
                 id: bloom
                 visible: root.ringing
-                name: "blossom"
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
                 stepMs: 70

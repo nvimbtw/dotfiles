@@ -9,13 +9,13 @@ hl.workspace_rule({ workspace = 8, monitor = "HDMI-A-1", persistent = false })
 hl.workspace_rule({ workspace = 9, monitor = "HDMI-A-1", persistent = false })
 hl.workspace_rule({ workspace = 10, monitor = "HDMI-A-1", persistent = false })
 
--- Discord. The window is transparent (Vencord's `transparent`, in
--- vesktop/settings/settings.json) and its panels are painted at the glass
--- alphas, so it needs no rule to be blurred: a WINDOW is blurred behind its
--- translucent pixels by default. Only layers have to be named — which is the
--- whole reason the block below exists and this line does not.
+-- Terminal and browser shortcuts stay local. These apps have fixed homes.
 hl.window_rule({
-    match = { class = "vesktop" },
+    match = { class = "^com[.]t3tools[.]T3Code$" },
+    workspace = "1 silent",
+})
+hl.window_rule({
+    match = { class = "^(vesktop|spotify|Spotify)$" },
     workspace = "5 silent",
 })
 
@@ -38,8 +38,10 @@ local layer_order = {
     ["marble-tablet-rail"] = -2,
     ["marble-keyboard"] = -3,
     ["marble-tablet-menu"] = -3,
+    ["marble-overview"] = -5,
+    ["marble-turn"] = -10, -- the turning page covers everything
 }
-for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray", "marble-stats", "marble-keyboard", "marble-tablet-menu", "marble-tablet-rail" }) do
+for _, ns in ipairs({ "marble-bar", "marble-island", "marble-tray", "marble-stats", "marble-keyboard", "marble-tablet-menu", "marble-tablet-rail", "marble-overview", "marble-turn" }) do
     hl.layer_rule({
         name    = ns .. "-still",
         match   = { namespace = "^" .. ns .. "$" },
