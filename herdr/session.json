@@ -6,9 +6,9 @@
       "custom_name": "Main",
       "identity_cwd": "/home/x_x/.config",
       "public_pane_numbers": {
-        "2": 2,
-        "32": 16,
-        "1": 1
+        "3": 16,
+        "1": 1,
+        "2": 2
       },
       "next_public_pane_number": 17,
       "public_tab_numbers": [
@@ -26,7 +26,13 @@
           "panes": {
             "1": {
               "cwd": "/home/x_x/.config",
-              "label": "Claude"
+              "label": "Claude",
+              "agent_session": {
+                "source": "herdr:claude",
+                "agent": "claude",
+                "kind": "id",
+                "value": "84b64d21-f886-415a-8f30-d89d48915dbf"
+              }
             }
           },
           "zoomed": false,
@@ -51,29 +57,29 @@
         {
           "custom_name": "term",
           "layout": {
-            "Pane": 32
+            "Pane": 3
           },
           "panes": {
-            "32": {
-              "cwd": "/home/x_x/.config/nvim"
+            "3": {
+              "cwd": "/home/x_x/.config"
             }
           },
           "zoomed": false,
-          "focused": 32,
-          "root_pane": 32
+          "focused": 3,
+          "root_pane": 3
         }
       ],
-      "active_tab": 1
+      "active_tab": 2
     },
     {
       "id": "w5",
       "custom_name": "Large Language Model",
       "identity_cwd": "/home/x_x/Programming/Personal/LLM",
       "public_pane_numbers": {
-        "22": 4,
-        "18": 1,
-        "24": 6,
-        "23": 5
+        "7": 6,
+        "5": 4,
+        "4": 1,
+        "6": 5
       },
       "next_public_pane_number": 12,
       "public_tab_numbers": [
@@ -86,30 +92,30 @@
         {
           "custom_name": "Nvim",
           "layout": {
-            "Pane": 18
+            "Pane": 4
           },
           "panes": {
-            "18": {
+            "4": {
               "cwd": "/home/x_x/Programming/Personal/LLM"
             }
           },
           "zoomed": false,
-          "focused": 18,
-          "root_pane": 18
+          "focused": 4,
+          "root_pane": 4
         },
         {
           "custom_name": "Claude",
           "layout": {
-            "Pane": 22
+            "Pane": 5
           },
           "panes": {
-            "22": {
+            "5": {
               "cwd": "/home/x_x/Programming/Personal/LLM"
             }
           },
           "zoomed": false,
-          "focused": 22,
-          "root_pane": 22
+          "focused": 5,
+          "root_pane": 5
         },
         {
           "custom_name": "Servers",
@@ -118,33 +124,101 @@
               "direction": "Horizontal",
               "ratio": 0.5,
               "first": {
-                "Pane": 23
+                "Pane": 6
               },
               "second": {
-                "Pane": 24
+                "Pane": 7
               }
             }
           },
           "panes": {
-            "24": {
+            "7": {
               "cwd": "/home/x_x/Programming/Personal/LLM/backend",
               "label": "Backend"
             },
-            "23": {
+            "6": {
               "cwd": "/home/x_x/Programming/Personal/LLM/frontend",
               "label": "Frontend"
             }
           },
           "zoomed": false,
-          "focused": 23,
-          "root_pane": 23
+          "focused": 6,
+          "root_pane": 6
         }
       ],
       "active_tab": 0
+    },
+    {
+      "id": "w6",
+      "custom_name": null,
+      "identity_cwd": "/home/x_x/Programming/Personal/Portfolio",
+      "public_pane_numbers": {
+        "9": 2,
+        "8": 1,
+        "10": 3
+      },
+      "next_public_pane_number": 4,
+      "public_tab_numbers": [
+        1,
+        2,
+        3
+      ],
+      "next_public_tab_number": 4,
+      "tabs": [
+        {
+          "custom_name": null,
+          "layout": {
+            "Pane": 8
+          },
+          "panes": {
+            "8": {
+              "cwd": "/home/x_x/Programming/Personal/Portfolio",
+              "agent_session": {
+                "source": "herdr:claude",
+                "agent": "claude",
+                "kind": "id",
+                "value": "4a4c3057-ffb5-4d28-aaa7-5174841320ed"
+              }
+            }
+          },
+          "zoomed": false,
+          "focused": 8,
+          "root_pane": 8
+        },
+        {
+          "custom_name": null,
+          "layout": {
+            "Pane": 9
+          },
+          "panes": {
+            "9": {
+              "cwd": "/home/x_x/Programming/Personal/Portfolio"
+            }
+          },
+          "zoomed": false,
+          "focused": 9,
+          "root_pane": 9
+        },
+        {
+          "custom_name": null,
+          "layout": {
+            "Pane": 10
+          },
+          "panes": {
+            "10": {
+              "cwd": "/home/x_x/Programming/Personal/Portfolio"
+            }
+          },
+          "zoomed": false,
+          "focused": 10,
+          "root_pane": 10
+        }
+      ],
+      "active_tab": 2
     }
   ],
-  "active": 0,
-  "selected": 0,
+  "active": 2,
+  "selected": 2,
   "sidebar_width": 26,
   "sidebar_section_split": 0.5,
   "collapsed_space_keys": []
