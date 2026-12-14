@@ -18,7 +18,19 @@ import ".."
 Scope {
     id: root
 
-    readonly property bool locked: session.locked
+    // WlSessionLock does not emit lockedChanged when it unlocks: the property
+    // reads false, but a binding to it stays true. Everything gated on the
+    // lock (Alt+D, the overview, the Alt guide, the tablet rail) then stayed
+    // off until the shell restarted. Re-read it on every transition instead.
+    readonly property bool locked: lockState.locked
+    QtObject {
+        id: lockState
+        property bool locked: false
+    }
+    function sync() {
+        lockState.locked = session.locked;
+    }
+
     property bool testing: false
     property string pending: ""
     property string status: ""      // "" | "checking" | "wrong" | "error"
@@ -26,14 +38,17 @@ Scope {
     function lock() {
         testing = false;
         session.locked = true;
+        sync();
     }
     function test() {
         testing = true;
         session.locked = true;
+        sync();
         deadman.restart();
     }
     function unlock() {
         session.locked = false;
+        sync();
         pending = "";
         status = "";
     }
@@ -73,6 +88,9 @@ Scope {
 
     WlSessionLock {
         id: session
+        onLockedChanged: root.sync()
+        // A compositor-ended lock tears down mid-signal; read after it settles.
+        onSecureChanged: Qt.callLater(root.sync)
 
         WlSessionLockSurface {
             id: surface
