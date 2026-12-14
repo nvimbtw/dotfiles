@@ -1,0 +1,41 @@
+# Local dictation; desktop integration is supervised by voxtype.service.
+engine = "parakeet"
+state_file = "auto"
+
+[hotkey]
+enabled = false
+mode = "toggle"
+
+[audio]
+device = "default"
+max_duration_secs = 600
+pause_media = false
+
+[audio.feedback]
+enabled = false
+
+[parakeet]
+model = "parakeet-tdt-0.6b-v3-int8"
+model_type = "tdt"
+threads = 4
+on_demand_loading = true
+max_window_secs = 120.0
+window_overlap_secs = 5.0
+streaming = false
+
+[output]
+# The supervisor pastes only after a successful, matching session outcome.
+mode = "clipboard"
+pre_type_delay_ms = 0
+auto_submit = false
+
+[output.notification]
+on_recording_start = false
+on_recording_stop = false
+on_transcription = false
+
+[tray]
+enabled = false
+
+[osd]
+enabled = false

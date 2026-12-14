@@ -100,3 +100,6 @@
 
 # local opencode server credentials — never commit
 /opencode/service.json
+
+!/install.sh
+!/bootstrap/
