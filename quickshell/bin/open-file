@@ -1,0 +1,8 @@
+#!/bin/sh
+# Open a file from the finder: text in Neovim, the rest in its own app.
+case $(file --brief --mime-type -- "$1") in
+text/html) exec xdg-open "$1" ;;
+text/* | application/json | application/toml | application/x-shellscript | application/javascript | inode/x-empty)
+    exec ghostty --working-directory="$(dirname "$1")" -e nvim "$1" ;;
+*) exec xdg-open "$1" ;;
+esac

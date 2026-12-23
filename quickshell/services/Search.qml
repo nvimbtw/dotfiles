@@ -19,7 +19,7 @@ import "fuzzy.js" as Fuzzy
 // A row is
 //
 //   { id, label, sub, icon | glyph + tone, keys, fields, bias,
-//     verb, go | mode | run | address,         Enter
+//     verb, go | fill | mode | run | address,         Enter
 //     altVerb, alt,                            Ctrl+Enter
 //     danger,   needs a second Enter, and is never learned
 //     quiet }   never learned (logins, sums, web searches)
@@ -199,6 +199,7 @@ Singleton {
     // ── the snapshot ────────────────────────────────────────────────────
     function refresh() {
         recall();
+        Lookup.refresh();
         build();
         if (!loginsRead)
             readLogins(false);
@@ -208,7 +209,7 @@ Singleton {
 
     function make(row, ...aliases) {
         const name = Fuzzy.fold(row.label), plain = Fuzzy.squash(name);
-        row.fields = [[name, 1]].concat(plain && plain !== name && !row.window ? [[plain, 1]] : [], aliases.filter(Boolean).map(a => [Fuzzy.fold(a), 0.6]));
+        row.fields = [[name, 1]].concat(plain && plain !== name && !row.window ? [[plain, 1]] : [], row.key ? [[row.key, 1]] : [], aliases.filter(Boolean).map(a => [Fuzzy.fold(a), 0.6]));
         row.bias = row.bias ?? 0;
         return row;
     }
@@ -331,6 +332,8 @@ Singleton {
         mode("timer", "Timer", "󰔛", "Alt Space Shift T", "countdown alarm");
         mode("windows", "Windows", "󰖯", "Alt Space W", "switch");
 
+        Lookup.rows().forEach(([row, aliases]) => add(row, aliases));
+
         const act = (id, label, glyph, keys, go, ...aliases) => add({ id: "act:" + id, label, sub: "", glyph, tone: Theme.inkDim,
             keys, go, verb: "Run", bias: 3 }, ...aliases);
         const risky = (id, label, glyph, go, ...aliases) => add({ id: "act:" + id, label, sub: "", glyph, tone: Theme.terracotta,
@@ -432,6 +435,10 @@ Singleton {
 
         const q = Fuzzy.fold(text), terms = q.split(/\s+/);
         const learned = Fuzzy.boosts(typed, q);
+        const prefixed = Lookup.route(query, learned);
+        if (prefixed)
+            return prefixed;
+
         // "spotify pass" is asking for the login; "spotify" is not
         const asked = terms.some(t => t.length > 2 && ("password".startsWith(t) || ["login", "code", "2fa", "otp"].includes(t)));
         const scored = [];
@@ -466,6 +473,8 @@ Singleton {
         const found = scored.map(x => x.r).filter(r => !r.command || (!names[r.fields[0][0]] && ++commands <= 6)).slice(0, 40);
 
         const rows = direct(text).concat(found);
+        if (q.length >= 3)
+            rows.push(...Lookup.clipRows(text, 3));
         rows.push({ id: "", label: "Search the web for “" + text + "”", sub: "", glyph: "󰍉", tone: Theme.muted, quiet: true, verb: "Search",
             go: () => Quickshell.execDetached(["chromium", "https://www.google.com/search?q=" + encodeURIComponent(text)]) });
         // A login is never first unless you asked for one, so a quick Enter

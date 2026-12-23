@@ -57,10 +57,19 @@ a username). Wi-Fi, Passwords, Timer and Windows open in place; Backspace on
 the empty field returns. Shutting down, restarting, turning Wi-Fi off and
 clearing the clipboard history ask for a second Enter.
 
+Prefixes (`services/Lookup.qml`):
+
+| | |
+|---|---|
+| `f thesis` | files and folders in home and `~/.config`. A folder opens in the small floating file manager; Ctrl+Enter opens a terminal there, or shows a file's folder |
+| `kill chrom` | programs by memory use (`bin/marble-proc`). Enter twice quits, Ctrl+Enter twice forces. What the session stands on is not listed |
+| `clip invoice` | the whole clipboard history. Three matches also show in the main search from three letters on |
+| `gh quickshell` | search a site. Edit `sites.conf` to add one; it is read each time the finder opens |
+
 It learns from what you pick: a pick counts half as much every two weeks, and
 an exact name still wins. The log is SQLite, three tables: `search` (unique
 texts), `ran` (unique things), and `search_ran` (one row per pick, with its
-time in ms). Logins, sums, web searches, `>` commands and anything needing a
+time in ms). Logins, sums, web and site searches, clipboard entries, `>` commands and anything needing a
 second Enter are never written to it.
 
 ```sh

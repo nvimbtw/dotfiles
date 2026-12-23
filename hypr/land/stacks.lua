@@ -260,14 +260,26 @@ local function toggleFiles()
     hl.dispatch(hl.dsp.workspace.toggle_special("files"))
 end
 
+local function openFiles(command)
+    local token = {}
+    explorer = token
+    later(5000, function() if explorer == token then explorer = nil end end)
+    hl.exec_cmd(command)
+end
+
+-- A chosen folder in the same small floating window. The finder sends the
+-- path percent-encoded; it reaches the shell as one quoted word.
+function M.browse(encoded)
+    local path = encoded:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
+    if path:sub(1, 1) ~= "/" or path:find("%c") then return end
+    openFiles(files .. " '" .. path:gsub("'", "'\\''") .. "'")
+end
+
 function M.explorer()
     local ws = hl.get_workspace("special:files")
     if ws and ws.windows > 0 then toggleFiles(); return end
     if explorer then return end
-    local token = {}
-    explorer = token
-    later(5000, function() if explorer == token then explorer = nil end end)
-    hl.exec_cmd(files)
+    openFiles(files)
 end
 
 local function opened(w)

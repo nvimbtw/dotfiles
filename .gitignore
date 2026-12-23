@@ -107,3 +107,6 @@
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Private links for the finder
+/quickshell/sites.local.conf

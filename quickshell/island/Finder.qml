@@ -37,6 +37,7 @@ IslandView {
     readonly property bool all: mode === "all"
     property bool nested: false      // opened from "all"; Backspace goes back
     property var armed: null         // a dangerous row, waiting for its second Enter
+    property bool armedAlternate: false
     property bool vaultAsk: false    // passwords mode wants the master password
 
     property string query: ""
@@ -299,8 +300,15 @@ IslandView {
     function takeAny(row, alternate) {
         if (!row || (alternate && !row.altVerb))
             return;
-        if (row.danger && armed !== row) {
+        if (row.fill) {
+            // a prefix: "f ", "kill "
+            Search.learn(query, row);
+            input.text = row.fill;
+            return;
+        }
+        if (row.danger && (armed !== row || armedAlternate !== !!alternate)) {
             armed = row;
+            armedAlternate = !!alternate;
             return;
         }
         if (all)
@@ -471,6 +479,8 @@ IslandView {
     }
     onQueryChanged: {
         armed = null;
+        if (all)
+            Lookup.prepare(query);
         selected = query ? 0 : firstChoice();
     }
     onSelectedChanged: armed = null
@@ -705,7 +715,7 @@ IslandView {
                         rightMargin: 12
                         verticalCenter: parent.verticalCenter
                     }
-                    text: rowItem.confirming ? rowItem.modelData.label + "?  Press Enter again" : rowItem.modelData.label
+                    text: rowItem.confirming ? (root.armedAlternate ? rowItem.modelData.altVerb + " " + rowItem.modelData.label : rowItem.modelData.confirm ?? rowItem.modelData.label) + "?  Press " + (root.armedAlternate ? "Ctrl Enter" : "Enter") + " again" : rowItem.modelData.label
                     color: rowItem.confirming ? Theme.terracotta : rowItem.current ? Theme.ink : Theme.inkDim
                     font.family: root.mode === "pick" ? Theme.mono : Theme.sans
                     font.pixelSize: root.mode === "pick" ? 13 : 14

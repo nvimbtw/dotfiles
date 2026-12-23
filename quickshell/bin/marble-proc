@@ -1,0 +1,154 @@
+#!/usr/bin/env -S python3 -I
+"""Running programs for the finder's `kill`.
+
+    marble-proc list                      programs you can end, as JSON
+    marble-proc end [--force] PID:START…  ask them to quit, or make them
+
+Browsers and Electron apps are one row, whatever their process count.
+Interpreters are listed one by one, because "node" could be anything. What the
+session itself stands on is never listed. START guards against a reused PID.
+"""
+import json
+import os
+from pathlib import Path
+import signal
+import sys
+import time
+
+PROC = Path("/proc")
+INTERPRETERS = {"node", "bun", "deno", "python", "java", "ruby", "perl", "sh", "bash", "npm", "electron"}
+SESSION = {
+    "systemd", "(sd-pam)", "Hyprland", "start-hyprland", "uwsm", "Xwayland", "qs", "quickshell", "awww-daemon",
+    "dbus-broker", "dbus-broker-lau", "dbus-daemon", "pipewire", "pipewire-pulse", "wireplumber", "gnome-keyring-d",
+    "hypridle", "gammastep", "wl-paste", "voxtype", "login", "greetd", "nu", "zsh", "fish", "tmux: server",
+}
+PREFIXES = ("xdg-", "gvfs", "at-spi", "systemctl", "systemd-", "dconf")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+
+
+def read(pid):
+    try:
+        text = (PROC / str(pid) / "stat").read_text()
+        name = text[text.index("(") + 1:text.rindex(")")]
+        rest = text[text.rindex(")") + 2:].split()
+        if rest[0] == "Z":
+            return None
+        command = (PROC / str(pid) / "cmdline").read_bytes().decode(errors="replace").split("\0")[:-1]
+        return {"pid": pid, "name": name, "parent": int(rest[1]), "start": rest[19],
+                "memory": int(rest[21]) * PAGE, "command": command}
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def link(pid, what):
+    try:
+        return os.readlink(PROC / str(pid) / what)
+    except OSError:
+        return ""
+
+
+def memory(process):
+    """Proportional share, so pages shared by forty tabs count once."""
+    try:
+        for line in (PROC / str(process["pid"]) / "smaps_rollup").read_text().splitlines():
+            if line.startswith("Pss:"):
+                return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return process["memory"]
+
+
+def everything():
+    found = {}
+    for entry in PROC.iterdir():
+        if entry.name.isdigit():
+            try:
+                if entry.stat().st_uid != os.getuid():
+                    continue
+            except OSError:
+                continue
+            process = read(int(entry.name))
+            if process and process["command"]:
+                found[process["pid"]] = process
+    return found
+
+
+def script(process):
+    """What an interpreter is running: its first argument that is not a flag."""
+    for part in process["command"][1:]:
+        if part == "-c":
+            break
+        if part and not part.startswith("-"):
+            return Path(part).name or part
+    return ""
+
+
+def programs():
+    processes = everything()
+
+    def under(process, names):
+        seen = set()
+        while process and process["pid"] not in seen:
+            if process["name"] in names:
+                return True
+            seen.add(process["pid"])
+            process = processes.get(process["parent"])
+        return False
+
+    mine = os.getpid()
+    groups = {}
+    for process in processes.values():
+        # The shell's own helpers go with it.
+        if process["pid"] == mine or process["name"] in SESSION or process["name"].startswith(PREFIXES) \
+                or under(process, {"qs", "quickshell"}):
+            continue
+        runner = Path(link(process["pid"], "exe").removesuffix(" (deleted)")).name.rstrip("0123456789.")
+        if runner in INTERPRETERS and not (runner == "electron" and process["name"] != "electron"):
+            what = script(process)
+            key, label = process["pid"], f"{runner}  {what}" if what else runner
+        else:
+            key = label = process["name"]
+        groups.setdefault(key, {"name": label, "members": []})["members"].append(process)
+
+    rows = []
+    for group in groups.values():
+        members = group["members"]
+        inside = {process["pid"] for process in members}
+        # Quitting the parent lets a program close its own children properly.
+        tops = [process for process in members if process["parent"] not in inside]
+        rows.append({
+            "name": group["name"], "count": len(members), "memory": sum(map(memory, members)),
+            "folder": link(tops[0]["pid"], "cwd").replace(str(Path.home()), "~", 1),
+            "tops": [f'{process["pid"]}:{process["start"]}' for process in tops],
+            "all": [f'{process["pid"]}:{process["start"]}' for process in members],
+        })
+    return sorted(rows, key=lambda row: -row["memory"])
+
+
+def alive(targets):
+    return [pid for pid, start in targets if (found := read(pid)) and found["start"] == start]
+
+
+def end(targets, force):
+    targets = [(int(pid), start) for pid, start in (target.split(":") for target in targets)]
+    for pid in alive(targets):
+        try:
+            os.kill(pid, signal.SIGKILL if force else signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    for _ in range(30):
+        if not alive(targets):
+            return 0
+        time.sleep(0.1)
+    return 3
+
+
+if __name__ == "__main__":
+    arguments = sys.argv[1:]
+    if arguments == ["list"]:
+        print(json.dumps(programs()))
+    elif len(arguments) > 1 and arguments[0] == "end":
+        force = arguments[1] == "--force"
+        sys.exit(end(arguments[2 if force else 1:], force))
+    else:
+        sys.exit(__doc__)
