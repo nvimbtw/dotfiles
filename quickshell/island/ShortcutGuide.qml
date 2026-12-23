@@ -16,7 +16,7 @@ IslandView {
             ["S", "Floating sizes"], ["U", "System stats"],
             ["N", "System tray"], ["Y", "Lock screen"],
             ["F", "Organize downloads"], ["Print", "Select screenshot"],
-            ["D", "Desktop sessions"], ["Scroll", "Step through spaces"],
+            ["D", "Projects and sessions"], ["Scroll", "Step through spaces"],
             ["R", "Restart shell"], ["W", "Clear clipboard history"]
         ], "Shift: windows  ·  Ctrl: resize  ·  Tap Super: overview  ·  Super K: find anything"],
         shift: ["Alt + Shift", "Window actions", [

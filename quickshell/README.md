@@ -86,8 +86,42 @@ row, is marked sensitive so cliphist skips it, and is cleared after 45
 seconds. Anything running as you can read an unlocked keyring.
 
 Tests: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input
-tests/tst_fuzzy.qml` and `python3 -B tests/test_pass.py`. Never drive the
+tests/tst_fuzzy.qml`, `python3 -B tests/test_pass.py` and `python3 -B
+tests/test_project.py`. Never drive the
 finder itself against the live session buses: its rows do real things.
+
+## Projects
+
+`ALT+D`. A project is a desktop session: a name, usually a folder in
+`~/Programming/College` or `~/Programming/Personal`, a tmux session, and the
+windows it had on II–IV. The list has the open ones first (`1`–`9` switch),
+then every folder; a name that matches nothing makes a new session. F2
+renames, Ctrl+Enter or Delete (twice) saves and closes. Super+K finds the same
+rows, and takes `close slate` and `new session taxes`.
+
+`bin/marble-project` does the work. It keeps everything in
+`~/.local/state/marble/projects.sqlite`; which sessions are open right now
+stays with Hyprland (`hypr/land/sessions.lua`).
+
+- **Reopening.** Open windows are written down as you go. A session that has
+  some saved and none open asks: reopen them, or start new. Never by itself.
+  Chromium comes back with its tabs (through the `tablet-tabs` extension;
+  private windows are never written down), terminals in their folder,
+  documents by the command that opened them, other programs by their desktop
+  entry, floating windows where they were. Splits come back as stacks. What a
+  program had not saved, and what ran inside a terminal, does not come back.
+- **tmux.** Changing session moves the terminal on workspace 1 to that
+  project's tmux session, and makes it if there is none. Closing a session
+  leaves its tmux running. A session you start in tmux yourself is offered on
+  the island; `ALT+D` accepts (`session-created` hook in `~/.tmux.conf`).
+- **A week unused** closes a tmux session. In use means: attached, belonging
+  to an open desktop session, or running anything but a shell, an editor or a
+  pager. Unsaved changes in Neovim also keep it. The clock is in the database,
+  so tmux-resurrect bringing sessions back does not restart it, and a day or
+  more with the computer off does not count. Its windows and folders are
+  remembered for the next time the project is opened.
+- `marble-project link Slate ~/Programming/Personal/LLM` ties a session to a
+  folder whose name differs; `link Main tmux:main` to a tmux session.
 
 ## The split
 

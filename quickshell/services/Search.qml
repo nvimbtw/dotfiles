@@ -22,6 +22,8 @@ import "fuzzy.js" as Fuzzy
 //     verb, go | fill | mode | run | address,         Enter
 //     altVerb, alt,                            Ctrl+Enter
 //     danger,   needs a second Enter, and is never learned
+//     altDanger,  the same for Ctrl+Enter
+//     only,     shows up only when this word is typed
 //     quiet }   never learned (logins, sums, web searches)
 Singleton {
     id: root
@@ -200,6 +202,7 @@ Singleton {
     function refresh() {
         recall();
         Lookup.refresh();
+        Projects.refresh();
         build();
         if (!loginsRead)
             readLogins(false);
@@ -283,10 +286,12 @@ Singleton {
                 window: true, front: w.address === front, verb: "Go to window",
                 altVerb: w.elsewhere ? "Bring here" : "", bias: 2 }, w.app, w.session?.name, "window");
 
-        for (const s of Desktops.items)
-            if (s.id !== Desktops.current)
-                add({ id: "session:" + s.id, label: s.name, sub: "desktop session", glyph: "󰍹", tone: Theme.primary,
-                    verb: "Switch", go: () => Desktops.command("switch", s.id) }, "session desktop");
+        for (const p of Projects.items) {
+            out.push(Projects.row(p));
+            if (p.desktop >= 0)
+                add({ id: "", label: "Close " + p.name, sub: "session", glyph: "󰅖", tone: Theme.terracotta, danger: true, only: "close", bias: 2,
+                    verb: "Save and close", go: () => Projects.run("close", p.key) });
+        }
 
         for (const n of Net.networks) {
             const about = "Wi-Fi  ·  " + (n.connected ? "connected" : n.known ? "saved" : Net.percent(n.signalStrength) + "%");
@@ -323,6 +328,7 @@ Singleton {
             keys, mode: name, verb: "Show", home: true, bias: 4 }, ...aliases);
         const menu = (name, label, glyph, keys, command, ...aliases) => add({ id: "menu:" + name, label, sub: "", glyph, tone: Theme.primary,
             keys, verb: "Show", home: true, bias: 4, go: () => sh(command) }, ...aliases);
+        mode("projects", "Projects", "󰍹", "Alt D", "desktop sessions manage new rename close");
         mode("wifi", "Wi-Fi", "󰤨", "Alt Space N", "wifi network internet");
         menu("bluetooth", "Bluetooth", "󰂯", "Alt Space B", menus + "bluetooth.sh");
         mode("passwords", "Passwords", "󰌾", "Alt Space P", "bitwarden logins vault");
@@ -349,7 +355,6 @@ Singleton {
         act("stats", "System stats", "󰍛", "Alt U", () => ipc("stats", "toggle"), "cpu memory ram docker");
         act("player", "Media player", "󰝚", "Alt C", () => ipc("player", "toggle"), "music");
         act("overview", "Overview", "󰕮", "Super", () => ipc("launcher", "overview"), "workspaces");
-        act("sessions", "Desktop sessions", "󰍹", "Alt D", () => ipc("launcher", "sessions"), "manage new rename");
         act("shot", "Screenshot", "󰹑", "Print", () => sh("sleep 0.4; ~/.config/hypr/scripts/screenshot.sh"), "capture screen");
         act("region", "Screenshot a region", "󰩭", "Alt Print", () => sh("sleep 0.4; hyprshot -m region -o ~/Pictures/Screenshots"), "capture area selection");
         act("mute", Audio.muted ? "Unmute" : "Mute", "󰝟", "", () => Audio.toggleMute(), "sound volume audio");
@@ -381,8 +386,10 @@ Singleton {
 
     // ── the empty finder ────────────────────────────────────────────────
     function home() {
-        const groups = [];
-        const usual = items.filter(r => used[r.id] > 0 && !r.window && !r.quiet && !r.danger)
+        const groups = [], again = Projects.reopenRow();
+        if (again)
+            groups.push(["This session", [again]]);
+        const usual = items.filter(r => used[r.id] > 0 && !r.window && !r.quiet && !r.danger && !r.project?.here)
             .sort((a, b) => used[b.id] - used[a.id]).slice(0, 4);
         groups.push(["Suggested", usual]);
         groups.push(["Windows", items.filter(r => r.window && !r.front).slice(0, 5)]);
@@ -417,6 +424,9 @@ Singleton {
                 // a black panel is hard to find your way back from
                 go: () => sound ? Audio.setVolume(n / 100) : Brightness.set(Math.max(1, n)) });
         }
+        const session = text.match(/^(?:new )?(?:session|project) (.{1,40})$/i);
+        if (session)
+            out.push(Projects.newRow(session[1].trim()));
         const url = Fuzzy.url(text);
         if (url)
             out.push({ id: "", label: url, sub: "", glyph: "󰖟", tone: Theme.primary, quiet: true, verb: "Open address",
@@ -443,7 +453,7 @@ Singleton {
         const asked = terms.some(t => t.length > 2 && ("password".startsWith(t) || ["login", "code", "2fa", "otp"].includes(t)));
         const scored = [];
         const consider = r => {
-            if (r.login && q.length < 3)
+            if (r.login && q.length < 3 || r.only && !terms.some(t => t.length > 2 && r.only.startsWith(t)))
                 return;
             let s = Fuzzy.match(r.fields, terms);
             if (s <= 0)

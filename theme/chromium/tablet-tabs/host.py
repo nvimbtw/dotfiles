@@ -53,7 +53,7 @@ def main():
                         try:
                             with client.makefile("rb") as stream:
                                 request = json.loads(stream.readline(4096))
-                            if request.get("action") in ("list", "select"):
+                            if request.get("action") in ("list", "select", "windows"):
                                 client.sendall(exchange(request))
                         except (OSError, ValueError):
                             continue

@@ -9,6 +9,7 @@ local homes = {
     [5] = { "vesktop", "vesktop" },
 }
 local launching, explorer, waitingForTerminal = {}, nil, false
+local expected -- the window marble-project is reopening, one at a time
 -- Store stable IDs only. Window handles become invalid after a close.
 local borrowed, transferring = {}, {}
 local function later(ms, fn)
@@ -282,7 +283,40 @@ function M.explorer()
     openFiles(files)
 end
 
+-- marble-project starts a program and names the class and workspace of the
+-- window it wants back. The program may already run, so go by class, not PID.
+function M.expect(class, id, rect)
+    if not class then expected = nil; return end
+    local token = {
+        class = class:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end):lower(),
+        id = id, rect = rect
+    }
+    expected = token
+    later(12000, function() if expected == token then expected = nil end end)
+end
+
+local function place(address, want)
+    local w = hl.get_window("address:" .. address)
+    if not w then return end
+    if (want.rect ~= nil) ~= w.floating then
+        hl.dispatch(hl.dsp.window.float({window=w, action="toggle"}))
+    end
+    if w.workspace.id ~= want.id then M.move(want.id, w, false) end
+    if want.rect then
+        local r = want.rect
+        require("land.floating").restoreGeometry(w, {x=r[1], y=r[2], w=r[3], h=r[4]})
+    else
+        schedule(w)
+    end
+end
+
 local function opened(w)
+    if expected and w.class:lower() == expected.class and sessions.owner(expected.id) then
+        local want, address = expected, w.address
+        expected = nil
+        later(10, function() place(address, want) end)
+        return
+    end
     local id = w.workspace.id
     local home = homes[sessions.logical(id)]
     if home and w.class:lower() == home[1] then launching[id] = nil end

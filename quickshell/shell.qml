@@ -166,7 +166,7 @@ ShellRoot {
             Overview {
                 id: overview
                 screen: perScreen.modelData
-                onManageSessions: shell.launcherToggled("sessions")
+                onManageSessions: shell.launcherToggled("projects")
                 Connections {
                     target: shell
                     function onOverviewToggled() {
@@ -354,7 +354,9 @@ ShellRoot {
             if (!lock.locked) shell.overviewToggled();
         }
         function sessions(): void {
-            if (!lock.locked) shell.launcherToggled("sessions");
+            if (lock.locked) return;
+            if (Projects.offered) Projects.accept();
+            else shell.launcherToggled("projects");
         }
         function summon(): void {
             shell.launcherToggled("summon");
@@ -371,6 +373,17 @@ ShellRoot {
         function wifi(): void {
             shell.launcherToggled("wifi");
         }
+    }
+    IpcHandler {
+        target: "projects"
+        // from ~/.tmux.conf through bin/marble-project: a new tmux session
+        function offer(name: string, label: string): void {
+            if (!lock.locked) Projects.offer(name, label);
+        }
+    }
+    Connections {
+        target: Projects
+        function onAskRequested() { shell.launcherToggled("projects"); }
     }
     IpcHandler {
         target: "player"

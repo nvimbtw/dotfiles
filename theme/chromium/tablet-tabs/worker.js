@@ -11,6 +11,15 @@ function connect() {
     });
     port.onMessage.addListener(async request => {
         try {
+            // Every ordinary window, for reopening a desktop session. Private
+            // windows are left out even if the extension is allowed in them.
+            if (request.action === "windows") {
+                const windows = await chrome.windows.getAll({populate: true, windowTypes: ["normal"]});
+                port?.postMessage({windows: windows.filter(w => !w.incognito).map(w => ({
+                    tabs: w.tabs.map(tab => ({url: tab.url, title: tab.title, active: tab.active}))
+                }))});
+                return;
+            }
             const window = await chrome.windows.getLastFocused({windowTypes: ["normal"]});
             const tabs = await chrome.tabs.query({windowId: window.id});
             if (request.action === "select") {

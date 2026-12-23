@@ -36,8 +36,8 @@ Item {
     property bool budsNews: false        // a device just connected
     property bool privacyNews: false     // something just started listening/watching
     property bool privacyPeek: false     // the pointer is on the privacy dots
-    readonly property bool expanded: kind === "sessions" || kind === "guide" || kind === "switcher" || kind === "context" || kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot" || (kind === "tablet" && Tablet.destination > 0)
-    readonly property bool wantsKeyboard: kind === "launcher" || kind === "sessions"
+    readonly property bool expanded: kind === "guide" || kind === "switcher" || kind === "context" || kind === "launcher" || kind === "player" || kind === "toast" || kind === "timerCard" || kind === "timerDone" || kind === "shot" || (kind === "tablet" && Tablet.destination > 0)
+    readonly property bool wantsKeyboard: kind === "launcher"
 
     readonly property var candidates: [
         [Timers.done, "timerDone", 3],
@@ -59,10 +59,10 @@ Item {
     onPeersChanged: {
         if (!peers.includes(preferred)) preferred = peers[0] ?? "";
     }
-    readonly property string control: guideView.page !== "off" && !Tablet.locked && !launcherOpen && !contextOpen ? "guide" : stackView.showing ? "switcher" : contextOpen ? "context" : launcherOpen ? (finderMode === "sessions" ? "sessions" : "launcher") : playerOpen ? "player"
+    readonly property string control: guideView.page !== "off" && !Tablet.locked && !launcherOpen && !contextOpen ? "guide" : stackView.showing ? "switcher" : contextOpen ? "context" : launcherOpen ? "launcher" : playerOpen ? "player"
         : timerOpen && Timers.active ? "timerCard"
         : ["choice", "applying", "confirm"].includes(Activity.phase) ? "hdmi" : ""
-    readonly property string kind: control || (Desktops.message && !Tablet.locked ? "sessionNotice" : "") || (showTabletStatus && !Tablet.locked && Tablet.message ? "tablet" : "")
+    readonly property string kind: control || (Desktops.message && !Tablet.locked ? "sessionNotice" : "") || (Projects.offered && !Tablet.locked ? "offer" : "") || (showTabletStatus && !Tablet.locked && Tablet.message ? "tablet" : "")
         || (peers.includes(preferred) ? preferred : peers[0]) || "idle"
     Binding {
         target: Tablet
@@ -87,8 +87,8 @@ Item {
     })[Activity.git?.operation] ?? "\uf418"
 
     readonly property var views: ({
-            sessions: sessionPicker,
             sessionNotice: sessionNoticeView,
+            offer: offerView,
             guide: guideView,
             switcher: stackView,
             tablet: tabletView,
@@ -426,7 +426,7 @@ Item {
         }
 
         TapHandler {
-            enabled: !island.tabletLayout && island.compact && !["git", "hdmi", "agent", "docker", "tablet"].includes(island.kind)
+            enabled: !island.tabletLayout && island.compact && !["git", "hdmi", "agent", "docker", "tablet", "offer"].includes(island.kind)
             onTapped: {
                 if (island.kind === "layout")
                     Keyboard.next();
@@ -598,13 +598,6 @@ Item {
                 }
             }
         }
-        SessionPicker {
-            id: sessionPicker
-            active: island.kind === "sessions"
-            maxHeight: island.availableHeight
-            maxWidth: island.availableWidth
-            onCloseRequested: island.launcherOpen = false
-        }
         IslandView {
             id: sessionNoticeView
             active: island.kind === "sessionNotice"
@@ -619,6 +612,36 @@ Item {
                 font.family: Theme.sans
                 font.pixelSize: 13
             }
+        }
+        // A new tmux session: make it a desktop session too?
+        IslandView {
+            id: offerView
+            active: island.kind === "offer"
+            property string name: ""
+            readonly property var offered: Projects.offered
+            onOfferedChanged: if (offered) name = offered.label   // keep it while fading out
+            implicitWidth: Math.min(island.availableWidth, offerRow.implicitWidth + 28)
+            implicitHeight: 26
+            Row {
+                id: offerRow
+                anchors.centerIn: parent
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, 260)
+                    elide: Text.ElideRight
+                    text: "Start session “" + offerView.name + "”?"
+                    textFormat: Text.PlainText
+                    color: Theme.ink
+                    font.family: Theme.sans
+                    font.pixelSize: 13
+                }
+                KeyBadge {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Alt D"
+                }
+            }
+            TapHandler { onTapped: Projects.accept() }
         }
         ShortcutGuide {
             id: guideView

@@ -13,6 +13,9 @@ import ".."
 //            ranks it). Ctrl+Enter takes a row's second action; the modes
 //            below open in place, and Backspace on an empty field returns
 //   passwords  Bitwarden logins from the keyring, and syncing them
+//   projects  Alt+D: desktop sessions and project folders. 1–9 switch, F2
+//            renames, Ctrl+Enter or Delete closes; one with saved windows
+//            asks whether to reopen them
 //   apps     desktop entries, ranked by what you actually open;
 //            start with ">" to run a shell command instead
 //   windows  every open window, by title and class
@@ -39,9 +42,14 @@ IslandView {
     property var armed: null         // a dangerous row, waiting for its second Enter
     property bool armedAlternate: false
     property bool vaultAsk: false    // passwords mode wants the master password
+    property var projectAsk: null    // projects mode: reopen this one's windows, or start new?
+    property var projectName: null   // projects mode: the one being renamed
 
     property string query: ""
     property int selected: 0
+    property var pointer: null       // where the mouse was last seen
+    // The island growing under a resting mouse looks like movement.
+    Timer { id: settling; interval: 450 }
     property bool touchLayout: false
     property real availableHeight: 520
     property real availableWidth: 580
@@ -100,7 +108,7 @@ IslandView {
     // the network waiting for its password (wifi mode)
     property var wifiAsk: null
     readonly property bool password: (mode === "pick" && (req?.password ?? false)) || (mode === "wifi" && wifiAsk !== null) || (mode === "passwords" && vaultAsk)
-    readonly property string prompt: mode === "pick" ? (req?.prompt ?? "") : mode === "summon" ? "Summon" : mode === "windows" ? "Windows" : mode === "run" ? "Run" : mode === "timer" ? "Timer" : mode === "wifi" ? (wifiAsk ? "Password" : "Wi-Fi") : mode === "passwords" ? (vaultAsk ? "Bitwarden" : "Passwords") : ""
+    readonly property string prompt: mode === "pick" ? (req?.prompt ?? "") : mode === "summon" ? "Summon" : mode === "windows" ? "Windows" : mode === "run" ? "Run" : mode === "timer" ? "Timer" : mode === "wifi" ? (wifiAsk ? "Password" : "Wi-Fi") : mode === "passwords" ? (vaultAsk ? "Bitwarden" : "Passwords") : mode === "projects" ? (projectName ? "Rename" : projectAsk ? projectAsk.name : "Projects") : ""
     readonly property string placeholder: {
         if (mode === "pick")
             return req?.placeholder || (password ? "Password" : (req?.items?.length ? "Filter…" : "Type…"));
@@ -116,6 +124,8 @@ IslandView {
             return wifiAsk ? "for " + wifiAsk.name : (Networking.wifiEnabled ? "Filter networks…" : "Wi-Fi is off");
         if (mode === "passwords")
             return vaultAsk ? "Master password" : "Filter logins…";
+        if (mode === "projects")
+            return projectName ? "New name" : projectAsk ? "Reopen where you left off?" : "Open, or name a new session…";
         if (all)
             return "Search or run anything…";
         return "Open…";
@@ -168,6 +178,8 @@ IslandView {
         nested = nested || all;
         input.text = "";
         modeRequested(row.mode === "sync" ? "passwords" : row.mode || "wifi");
+        projectAsk = row.project ?? null;
+        selected = firstChoice();
         vaultAsk = row.mode === "sync";
         wifiAsk = net;
     }
@@ -199,6 +211,8 @@ IslandView {
             return Search.find(query);
         if (mode === "passwords")
             return vaultAsk ? [] : Search.findLogins(query);
+        if (mode === "projects")
+            return projectName ? [] : projectAsk ? Projects.askRows(projectAsk) : Projects.find(query);
         if (mode === "pick") {
             if (password)
                 return [];
@@ -306,14 +320,14 @@ IslandView {
             input.text = row.fill;
             return;
         }
-        if (row.danger && (armed !== row || armedAlternate !== !!alternate)) {
+        if ((row.danger || (alternate && row.altDanger)) && (armed !== row || armedAlternate !== !!alternate)) {
             armed = row;
             armedAlternate = !!alternate;
             return;
         }
-        if (all)
+        if (all && !(alternate && row.altDanger))
             Search.learn(query, row);
-        if (row.mode || row.ask) {
+        if ((row.mode || row.ask) && !alternate) {
             enter(row);
             return;
         }
@@ -352,7 +366,15 @@ IslandView {
             }
             return;
         }
-        if (all || mode === "passwords") {
+        if (projectName) {
+            const name = input.text.trim(), id = projectName.desktop;
+            if (name) {
+                closeRequested();
+                Desktops.command("rename", id, name);
+            }
+            return;
+        }
+        if (all || mode === "passwords" || mode === "projects") {
             takeAny(row, alternate);
             return;
         }
@@ -438,11 +460,18 @@ IslandView {
     }
 
     function reset() {
+        pointer = null;
+        settling.restart();
         answered = false;
         voiceToken = "";
         wifiAsk = null;
         vaultAsk = false;
         armed = null;
+        projectName = null;
+        projectAsk = mode === "projects" ? Projects.pendingAsk : null;
+        Projects.pendingAsk = null;
+        if (mode === "projects")
+            Projects.refresh();
         if (mode === "all") {
             nested = false;
             Search.refresh();
@@ -459,7 +488,32 @@ IslandView {
     function firstChoice() {
         if (mode === "wifi" && results.length > 1 && results[0].net?.connected)
             return 1;
+        // in projects, on the next open session; Alt+D, Enter goes there
+        if (mode === "projects" && !projectAsk && results[0]?.project)
+            return Math.max(0, results.findIndex(r => r.live && !r.project.here));
         return 0;
+    }
+    // keys that only mean something in the plain projects list
+    function projectsKey(key) {
+        if (mode !== "projects" || projectAsk || projectName)
+            return false;
+        const row = results[selected];
+        if (key === Qt.Key_F2)
+            rename(row);
+        else if (key === Qt.Key_Delete && !input.text)
+            takeAny(row, true);
+        else if (key >= Qt.Key_1 && key <= Qt.Key_9 && !input.text && results.some(r => r.keys === String(key - Qt.Key_0)))
+            takeAny(results.find(r => r.keys === String(key - Qt.Key_0)), false);
+        else
+            return false;
+        return true;
+    }
+    function rename(row) {
+        if (!row?.live)
+            return;
+        projectName = row.project;
+        input.text = row.project.name;
+        input.selectAll();
     }
 
     onActiveChanged: {
@@ -489,7 +543,7 @@ IslandView {
     implicitWidth: Math.min(580, availableWidth)
     readonly property int headingH: 24
     readonly property int listHeight: shownRows * rowH + results.slice(0, shownRows).filter(r => r.heading).length * headingH
-    readonly property bool hints: (all || nested || mode === "passwords") && shownRows > 0
+    readonly property bool hints: (all || nested || mode === "passwords" || mode === "projects") && shownRows > 0
     implicitHeight: 60 + (shownRows ? listHeight + 16 : 0) + (hints ? 36 : 0)
 
     // ── the search line ─────────────────────────────────────────────────
@@ -558,13 +612,19 @@ IslandView {
             Keys.onPressed: event => {
                 const ctrl = event.modifiers & Qt.ControlModifier;
                 if (event.key === Qt.Key_Escape) {
-                    if (root.wifiAsk) {
-                        root.wifiAsk = null;
+                    if (root.wifiAsk || root.projectAsk || root.projectName) {
+                        root.wifiAsk = root.projectAsk = root.projectName = null;
                         input.text = "";
+                        root.selected = root.firstChoice();
                     } else {
                         root.closeRequested();
                     }
-                } else if (event.key === Qt.Key_Backspace && !input.text && root.nested) {
+                } else if (root.projectsKey(event.key)) {
+                    // taken
+                } else if (event.key === Qt.Key_Backspace && !input.text && root.projectAsk && !root.nested) {
+                    root.projectAsk = null;
+                    root.selected = root.firstChoice();
+                } else if (event.key === Qt.Key_Backspace && !input.text && root.nested && !root.projectName) {
                     if (root.wifiAsk)
                         root.wifiAsk = null;
                     else
@@ -753,7 +813,12 @@ IslandView {
                     cursorShape: Qt.PointingHandCursor
                     // on movement, not on entering: rows sliding under a
                     // resting pointer must not take the selection
-                    onPositionChanged: root.selected = rowItem.index
+                    onPositionChanged: mouse => {
+                        const at = mapToItem(null, mouse.x, mouse.y), was = root.pointer;
+                        root.pointer = at;
+                        if (!settling.running && was && (was.x !== at.x || was.y !== at.y))
+                            root.selected = rowItem.index;
+                    }
                     onClicked: root.take(root.results[rowItem.index], false, false)
                 }
             }
@@ -782,7 +847,7 @@ IslandView {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 18
             Repeater {
-                model: [["Enter", foot.row?.verb ?? ""], ["Ctrl Enter", foot.row?.altVerb ?? ""]].filter(h => h[1])
+                model: [["Enter", foot.row?.verb ?? ""], ["Ctrl Enter", foot.row?.altVerb ?? ""], ["F2", root.mode === "projects" && foot.row?.live ? "Rename" : ""]].filter(h => h[1])
                 Row {
                     id: hint
                     required property var modelData

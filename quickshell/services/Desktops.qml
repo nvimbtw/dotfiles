@@ -63,7 +63,7 @@ Singleton {
     // snapshot rather than capturing the old session at event delivery.
     readonly property string message: ({
         changed: islandTitle ? islandTitle + "   " + (index + 1) + "/" + items.length : "",
-        renamed: "Session renamed", deleted: "Empty session removed",
+        renamed: "Session renamed", 
         none: "No previous session", busy: "Return borrowed windows and empty this session first",
         last: "Keep at least one session", invalid: "Choose a name up to 40 characters",
         duplicate: "That session name is in use"

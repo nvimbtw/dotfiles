@@ -1,0 +1,848 @@
+#!/usr/bin/env -S python3 -I
+"""Projects as desktop sessions: open, close, and pick up where you left off.
+
+    marble-project list                        projects and sessions, as JSON
+    marble-project open KEY [--restore|--fresh]   exits with 3 when it needs to know which
+    marble-project close KEY                   save its windows, close them, drop it
+    marble-project forget KEY                  drop a closed session without a folder
+    marble-project adopt TMUX                  a desktop session for a tmux session
+    marble-project link KEY PATH|tmux:NAME     tie a session to a folder or to tmux
+    marble-project hook TMUX                   from tmux: offer to do that
+    marble-project watch                       the shell runs this in the background
+
+KEY is the project's folder, or its name when it has none.
+
+A project is a desktop session (hypr/land/sessions.lua), optionally a folder in
+~/Programming and a tmux session. Hyprland's desktops.tsv says which sessions
+are open right now; this database remembers all of them, what was open in each,
+and when each tmux session was last used. tmux sessions outlive the desktop
+session, but one that goes unused for a week is closed, reboots or not.
+"""
+from contextlib import closing
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import select
+import socket
+import sqlite3
+import subprocess
+import sys
+import time
+from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import review  # noqa: E402  the tmux and Neovim helpers
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "marble"
+ROOTS = [HOME / "Programming" / name for name in ("College", "Personal")]
+SHELL = Path(__file__).resolve().parents[1]
+WEEK, DAY = 7 * 86400, 86400
+SLOTS = (2, 3, 4)
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS project (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    path TEXT UNIQUE,
+    tmux TEXT,            -- its tmux session, once known
+    layout TEXT,          -- that session's windows, for when it was closed
+    desktop INTEGER UNIQUE,  -- the open desktop session, or NULL
+    opened REAL,
+    login TEXT,           -- the Hyprland run it was last opened in
+    hold TEXT             -- 'closing' or 'restoring': keep the saved windows
+);
+CREATE TABLE IF NOT EXISTS saved (project_id INTEGER PRIMARY KEY REFERENCES project(id) ON DELETE CASCADE, at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS window (
+    project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    slot INTEGER NOT NULL,
+    app TEXT NOT NULL,
+    title TEXT NOT NULL,
+    launch TEXT NOT NULL,    -- JSON: {"argv": [...], "cwd": "...", "single": bool}
+    rect TEXT,               -- JSON [x, y, w, h] when floating
+    PRIMARY KEY (project_id, position)
+);
+CREATE TABLE IF NOT EXISTS tmux (name TEXT PRIMARY KEY, used REAL NOT NULL, server TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS fact (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+
+
+class Problem(Exception):
+    """Something to tell the user, in their words."""
+
+
+class Undecided(Exception):
+    """The session has saved windows: reopen them, or start new?"""
+
+
+def database():
+    STATE.mkdir(parents=True, exist_ok=True)
+    path = STATE / "projects.sqlite"
+    if not path.exists():
+        path.touch(mode=0o600)
+    db = sqlite3.connect(path, timeout=5, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    db.executescript(SCHEMA)
+    return db
+
+
+def login():
+    return os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+
+
+def plain(text):
+    return "".join(c for c in text if c.isprintable())
+
+
+# ── Hyprland ────────────────────────────────────────────────────────────────
+def hypr(code):
+    review.call("hyprctl", "eval", code)
+
+
+def desktop(action, number=0, name=""):
+    hypr(f'require("land.sessions").command("{action}",{int(number)},"{quote(name, safe="")}")')
+
+
+def clients():
+    return [w for w in json.loads(review.call("hyprctl", "clients", "-j")) if w["mapped"]]
+
+
+def slot(window, number):
+    """Which of the session's three workspaces a window is on, if any."""
+    n = window["workspace"]["id"] - number * 10
+    return n if n in SLOTS else None
+
+
+def desktops():
+    """The open sessions as {id: name}, and the current one."""
+    try:
+        head, *rows = (STATE / "desktops.tsv").read_text().splitlines()
+    except (OSError, ValueError):
+        return {}, None
+    return {int(r.split("\t")[0]): r.split("\t", 2)[2] for r in rows if r}, int(head.split("\t")[0])
+
+
+def sync(db):
+    """Hyprland owns which sessions are open and what they are called."""
+    live, current = desktops()
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        for row in db.execute("SELECT id, desktop, name FROM project WHERE desktop IS NOT NULL").fetchall():
+            if row["desktop"] not in live:
+                db.execute("UPDATE project SET desktop = NULL WHERE id = ?", (row["id"],))
+        for number, name in live.items():
+            row = db.execute("SELECT id, name FROM project WHERE desktop = ?", (number,)).fetchone()
+            if row and row["name"] == name:
+                continue
+            twin = db.execute("SELECT id, desktop FROM project WHERE name = ?", (name,)).fetchone()
+            if row and (not twin or twin["id"] == row["id"]):
+                db.execute("UPDATE project SET name = ? WHERE id = ?", (name, row["id"]))
+            elif not row and twin:
+                db.execute("UPDATE project SET desktop = ? WHERE id = ?", (number, twin["id"]))
+            elif not row:
+                db.execute("INSERT INTO project (name, desktop, opened, login) VALUES (?, ?, ?, ?)",
+                           (name, number, time.time(), login()))
+            # else: renamed to what a closed project is called. Both keep their
+            # own record; the finder shows Hyprland's name for the open one.
+        db.execute("COMMIT")
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+    return live, current
+
+
+# ── projects ────────────────────────────────────────────────────────────────
+def folders():
+    """Project folders. A worktree's .git is a file; those belong to a project."""
+    for root in ROOTS:
+        try:
+            children = sorted(root.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            continue
+        for path in children:
+            if (path.is_dir() and not path.name.startswith(".") and not path.name.endswith("-worktrees")
+                    and not (path / ".git").is_file()):
+                yield path
+
+
+def short(path):
+    return "~/" + str(Path(path).relative_to(HOME)) if Path(path).is_relative_to(HOME) else path
+
+
+def listing(db):
+    live, current = sync(db)
+    try:
+        count = {}
+        for w in clients():
+            number = w["workspace"]["id"] // 10
+            if w["workspace"]["id"] > 0 and slot(w, number):
+                count[number] = count.get(number, 0) + 1
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+        count = {}
+    out, known = [], set()
+    for row in db.execute("SELECT p.*, s.at FROM project p LEFT JOIN saved s ON s.project_id = p.id"):
+        if row["path"]:
+            known.add(row["path"])
+            if not Path(row["path"]).is_dir() and row["desktop"] is None:
+                continue
+        apps = [r["app"] for r in db.execute("SELECT app FROM window WHERE project_id = ? ORDER BY position DESC", (row["id"],))]
+        number, windows = row["desktop"], count.get(row["desktop"], 0)
+        out.append({
+            "key": row["path"] or row["name"], "name": live.get(number, row["name"]), "path": row["path"] or "",
+            "where": short(row["path"]) if row["path"] else "", "tmux": row["tmux"] or "",
+            "group": Path(row["path"]).parent.name if row["path"] and Path(row["path"]).parent in ROOTS else "",
+            "desktop": -1 if number is None else number, "here": number is not None and number == current,
+            "windows": windows, "opened": row["opened"] or 0,
+            "saved": len(apps), "savedAt": row["at"] or 0, "apps": list(dict.fromkeys(friendly(a) for a in apps)),
+            # Nothing of it is open, and it has not been opened since you logged in.
+            "ask": bool(apps) and not windows and (number is None or row["login"] != login()),
+        })
+    for path in folders():
+        if str(path) not in known:
+            out.append({"key": str(path), "name": path.name, "path": str(path), "where": short(str(path)), "tmux": "",
+                        "group": path.parent.name, "desktop": -1, "here": False, "windows": 0, "opened": 0,
+                        "saved": 0, "savedAt": 0, "apps": [], "ask": False})
+    return out
+
+
+def find(db, key):
+    if key.startswith("/"):
+        path = os.path.realpath(key)
+        return db.execute("SELECT * FROM project WHERE path = ?", (path,)).fetchone()
+    return db.execute("SELECT * FROM project WHERE name = ?", (key,)).fetchone()
+
+
+def free_name(db, wanted, hint=""):
+    """A session name Hyprland accepts and nobody has."""
+    base = plain(wanted).strip()[:40] or "Session"
+    taken = {r["name"].lower() for r in db.execute("SELECT name FROM project")} | {n.lower() for n in desktops()[0].values()}
+    options = [base] + ([f"{base[:36 - len(hint)]} ({hint})"] if hint else []) + [f"{base[:36]} {n}" for n in range(2, 100)]
+    return next(name for name in options if name.lower() not in taken)
+
+
+def ensure(db, key):
+    row = find(db, key)
+    if row:
+        return row
+    if key.startswith("/"):
+        path = Path(os.path.realpath(key))
+        if not path.is_dir():
+            raise Problem("That folder is gone")
+        db.execute("INSERT INTO project (name, path) VALUES (?, ?)", (free_name(db, path.name, path.parent.name), str(path)))
+        return find(db, str(path))
+    name = plain(key).strip()
+    if not name or len(name) > 40:
+        raise Problem("Choose a name up to 40 characters")
+    db.execute("INSERT INTO project (name) VALUES (?)", (name,))
+    return find(db, name)
+
+
+# ── tmux ────────────────────────────────────────────────────────────────────
+IDLE = {"nu", "bash", "zsh", "fish", "sh", "dash", "tmux", "less", "man", "more", "btop", "htop", "top", "lazygit",
+        "nvim", "vim", "vi", "yazi", "fzf"}
+
+
+def sessions():
+    fmt = "#{session_id}\t#{session_name}\t#{session_attached}\t#{session_created}\t#{@marble-prepared}\t#{pid}:#{start_time}\t#{session_path}"
+    out = []
+    for line in review.call("tmux", "list-sessions", "-F", fmt, check=False).splitlines():
+        sid, name, attached, created, prepared, server, path = line.split("\t", 6)
+        out.append({"id": sid, "name": name, "attached": attached != "0", "created": int(created),
+                    "prepared": prepared, "server": server, "path": os.path.realpath(path)})
+    return out
+
+
+def match(row, choices):
+    """The tmux session of a project: the one it had, else by folder, else by name."""
+    tests = [lambda s: row["tmux"] and s["name"] == row["tmux"],
+             lambda s: row["path"] and s["path"] == row["path"],
+             lambda s: s["name"].lower() == row["name"].lower()]
+    for test in tests:
+        for s in choices:
+            if test(s):
+                return s
+    if row["path"]:
+        repo = review.common(row["path"])
+        for s in choices:
+            if repo and review.common(s["path"]) == repo:
+                return s
+    return None
+
+
+def layout(sid):
+    rows = review.table("#{window_name}\t#{pane_current_path}", "list-windows", "-t", sid)
+    return [[r[0], r[-1]] for r in rows]
+
+
+def ensure_tmux(db, row):
+    """The project's tmux session, made again if it was closed. None if it has no use for one."""
+    found = match(row, sessions())
+    if found:
+        if found["name"] != row["tmux"]:
+            db.execute("UPDATE project SET tmux = ? WHERE id = ?", (found["name"], row["id"]))
+        return found["id"]
+    if not row["path"] and not row["tmux"]:
+        return None
+    name = row["tmux"] or re.sub(r"[^\w-]", "-", Path(row["path"]).name).strip("-") or "project"
+    if any(s["name"] == name for s in sessions()):
+        name = f"{name}-{row['id']}"
+    base = row["path"] or str(HOME)
+    windows = [(n, d if Path(d).is_dir() else base) for n, d in json.loads(row["layout"] or "[]")] or [("", base)]
+    # Marked before the server announces it, so tmux's hook does not offer it.
+    sid = review.tm("new-session", "-d", "-P", "-F", "#{session_id}", "-s", name, "-c", base, "-e", "MARBLE_PROJECT=1")
+    for title, folder in windows[1:]:
+        review.tm("new-window", "-d", "-t", sid + ":", "-c", folder)
+    db.execute("UPDATE project SET tmux = ? WHERE id = ?", (name, row["id"]))
+    return sid
+
+
+def follow(db, row):
+    """Show the project's tmux session in the terminal on workspace 1."""
+    try:
+        _, client = review.destination()
+    except (RuntimeError, ValueError):
+        return
+    # Opening a session and hearing that it changed both end up here.
+    with (Path(os.environ["XDG_RUNTIME_DIR"]) / "marble-follow.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        sid = ensure_tmux(db, db.execute("SELECT * FROM project WHERE id = ?", (row["id"],)).fetchone())
+    # Not `display -c`: that reports the most recent session, not the client's.
+    if sid and [client, sid] not in review.table("#{client_name}\t#{session_id}", "list-clients"):
+        review.tm("switch-client", "-c", client, "-t", sid)
+
+
+def busy(sid):
+    """A program runs in it that someone may be counting on."""
+    for tty, command in review.table("#{pane_tty}\t#{pane_current_command}", "list-panes", "-s", "-t", sid):
+        names = {n.strip().lstrip("-") for n in review.call("ps", "-t", tty, "-o", "comm=", check=False).splitlines()}
+        if (names | {command}) - IDLE:
+            return True
+    return False
+
+
+def unsaved(sid):
+    """Neovim has unsaved changes, or could not say."""
+    for tty in {r[0] for r in review.table("#{pane_tty}", "list-panes", "-s", "-t", sid)}:
+        names = review.call("ps", "-t", tty, "-o", "comm=", check=False).split()
+        if not {"nvim", "vim", "vi"} & set(names):
+            continue
+        sock = review.editor_on_tty(tty)
+        if not sock or review.call("nvim", "--server", sock, "--remote-expr",
+                                   "len(filter(getbufinfo(), {_,b -> b.changed}))", check=False) != "0":
+            return True
+    return False
+
+
+def sweep(db, now=None):
+    """Close tmux sessions nobody used for a week. Returns their names.
+
+    The clock lives here and not in tmux, whose own times start over when the
+    plugins bring sessions back after a reboot.
+    """
+    now = now or time.time()
+    live = desktops()[0]
+    present = sessions()
+    if not present:
+        return []
+    last = db.execute("SELECT value FROM fact WHERE key = 'swept'").fetchone()
+    gap = now - float(last["value"]) if last else 0
+    if gap > DAY:  # away with the computer off: holidays are not disuse
+        db.execute("UPDATE tmux SET used = used + ?", (gap,))
+    db.execute("REPLACE INTO fact VALUES ('swept', ?)", (str(now),))
+    # Kept: whatever belongs to an open desktop session.
+    kept = {match(row, present)["id"] for row in db.execute("SELECT * FROM project WHERE desktop IS NOT NULL").fetchall()
+            if row["desktop"] in live and match(row, present)}
+    closed = []
+    for s in present:
+        row = db.execute("SELECT * FROM tmux WHERE name = ?", (s["name"],)).fetchone()
+        start = int(s["server"].split(":")[1])
+        same = row and row["server"] == s["server"]
+        # The same session as last time, or the plugins' copy of it after a restart?
+        known = row and (row["created"] == s["created"] if same else s["created"] <= start + 120)
+        if not known or s["attached"] or s["id"] in kept or busy(s["id"]):
+            used = now
+        else:
+            used = row["used"]
+        db.execute("REPLACE INTO tmux VALUES (?, ?, ?, ?)", (s["name"], used, s["server"], s["created"]))
+        if now - used <= WEEK or unsaved(s["id"]):
+            continue
+        # Look again right before: it takes a moment to get here.
+        if any(t["id"] == s["id"] and t["attached"] for t in sessions()):
+            continue
+        windows = json.dumps(layout(s["id"]))
+        for project in db.execute("SELECT * FROM project").fetchall():
+            if project["tmux"] == s["name"] or (project["path"] and project["path"] == s["path"]):
+                db.execute("UPDATE project SET tmux = ?, layout = ? WHERE id = ?", (s["name"], windows, project["id"]))
+        review.tm("kill-session", "-t", s["id"])
+        db.execute("DELETE FROM tmux WHERE name = ?", (s["name"],))
+        closed.append(s["name"])
+    server = present[0]["server"]
+    names = {s["name"] for s in present}
+    for row in db.execute("SELECT name, server FROM tmux").fetchall():
+        if row["name"] not in names and row["server"] == server:  # closed by hand
+            db.execute("DELETE FROM tmux WHERE name = ?", (row["name"],))
+    return closed
+
+
+# ── what was open ───────────────────────────────────────────────────────────
+WRAPPERS = {"chromium": CONFIG / "theme/chromium/chromium", "thunar": CONFIG / "theme/thunar/thunar"}
+GHOSTTY = "com.mitchellh.ghostty"
+
+
+def program(name):
+    wrapper = WRAPPERS.get(name)
+    return str(wrapper) if wrapper and wrapper.exists() else name
+
+
+def friendly(app):
+    name = app.split(".")[-1]
+    return {"t3code": "T3 Code"}.get(name.lower(), name[:1].upper() + name[1:])
+
+
+def process(pid, what):
+    try:
+        if what == "cmdline":
+            return [a for a in Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0") if a]
+        return os.readlink(f"/proc/{pid}/{what}")
+    except OSError:
+        return [] if what == "cmdline" else ""
+
+
+def children(pid):
+    try:
+        return [int(p) for p in Path(f"/proc/{pid}/task/{pid}/children").read_text().split()]
+    except (OSError, ValueError):
+        return []
+
+
+def tabs(pid):
+    """Every normal window of this Chromium, from its extension. None if it can't say."""
+    path = Path(os.environ["XDG_RUNTIME_DIR"]) / f"marble-chromium-tabs-{pid}.sock"
+    # A browser started before the extension learned this can't answer, and
+    # asking costs its tablet menu a reconnect. Try such a one once an hour.
+    mute = path.with_suffix(".mute")
+    if mute.exists() and time.time() - mute.stat().st_mtime < 3600:
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(3)
+            s.connect(str(path))
+            s.sendall(b'{"action":"windows"}\n')
+            with s.makefile("rb") as stream:
+                windows = json.loads(stream.read())["windows"]
+                path.with_suffix(".able").touch()
+                return windows
+    except (OSError, ValueError, KeyError, TypeError):
+        if path.exists() and not path.with_suffix(".able").exists():
+            mute.touch()
+        return None
+
+
+def entry(app):
+    """The desktop entry behind a window class."""
+    base = os.environ.get("XDG_DATA_HOME") or HOME / ".local/share"
+    wanted = app.lower()
+    for folder in [base, *(os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")]:
+        for path in sorted(Path(folder, "applications").glob("*.desktop")):
+            if path.stem.lower() == wanted:
+                return path.stem
+            try:
+                if re.search(r"^StartupWMClass=(.*)$", path.read_text(errors="replace"), re.M | re.I)[1].strip().lower() == wanted:
+                    return path.stem
+            except (OSError, TypeError):
+                continue
+    return None
+
+
+def folder_of(title, base):
+    """Thunar only says the folder's name. Look where it most likely is."""
+    name = title.removesuffix(" - Thunar")
+    for path in (Path(base), Path(base) / name, HOME / name, HOME):
+        if path.name == name and path.is_dir():
+            return str(path)
+    return base
+
+
+def recipe(window, base, crowd):
+    """How to open a window like this one again."""
+    app, pid = window["class"].lower(), window["pid"]
+    argv, cwd = process(pid, "cmdline"), process(pid, "cwd")
+    cwd = cwd if Path(cwd or "/nonexistent").is_dir() else base
+    if app == GHOSTTY:
+        attached = [line.split("\t") for line in
+                    review.call("tmux", "list-clients", "-F", "#{client_pid}\t#{session_name}", check=False).splitlines()]
+        name = next((n for p, n in attached if pid in review.ancestors(int(p))), None)
+        if crowd == 1 and name:
+            return {"argv": ["ghostty", "-e", "tmux", "new-session", "-A", "-s", name], "cwd": base}
+        # One process can hold several windows; then their shells can't be told apart.
+        inside = [c for c in children(pid) if process(c, "cwd")]
+        where = process(inside[0], "cwd") if crowd == 1 and len(inside) == 1 else base
+        return {"argv": ["ghostty", "--working-directory=" + (where if Path(where).is_dir() else base)], "cwd": base}
+    if app == "thunar":
+        return {"argv": [program("thunar"), "--window", folder_of(window["title"], base)], "cwd": base}
+    # A document on the command line: the same command brings it back.
+    if crowd == 1 and any(not a.startswith(("-", "/usr/", "/opt/")) and (Path(cwd) / a).is_file() for a in argv[1:]):
+        return {"argv": argv, "cwd": cwd}
+    name = entry(window["class"]) or entry(window.get("initialClass") or window["class"])
+    if name:
+        return {"argv": ["gtk-launch", name], "cwd": base, "single": True}
+    return {"argv": argv, "cwd": cwd, "single": crowd > 1} if argv else None
+
+
+def browser(windows, retry=True):
+    """Chromium windows with their tabs, matched on the title they both report."""
+    out, left = {}, {}
+    for pid in {w["pid"] for w in windows}:
+        left[pid] = tabs(pid)
+    for w in windows:
+        listed = left[w["pid"]]
+        if listed is None:
+            out[w["address"]] = []
+            continue
+        title = re.sub(r" - Chromium$", "", w["title"])
+        hit = next((x for x in listed if any(t.get("active") and t.get("title") == title for t in x["tabs"])), None)
+        if hit:
+            listed.remove(hit)
+            out[w["address"]] = [t["url"] for t in hit["tabs"] if re.match(r"(https?|file)://", t.get("url") or "")]
+    if retry and len(out) < len(windows):  # a page changed its title in between
+        time.sleep(0.3)
+        fresh = {w["address"]: w for w in clients()}
+        return browser([fresh.get(w["address"], w) for w in windows], False)
+    return out  # what is missing here is private browsing: never written down
+
+
+def capture(row, windows):
+    """The rows to save for one session, oldest use first."""
+    base = row["path"] or str(HOME)
+    mine = [w for w in windows if slot(w, row["desktop"])]
+    crowd = {}
+    for w in windows:
+        crowd[w["pid"]] = crowd.get(w["pid"], 0) + 1
+    chromium = [w for w in mine if w["class"].lower() == "chromium"]
+    urls = browser(chromium) if chromium else {}
+    out, once = [], set()
+    # Reopened in this order, the last used ends up in front again.
+    for w in sorted(mine, key=lambda w: -w["focusHistoryID"]):
+        if w in chromium:
+            if w["address"] not in urls:
+                continue
+            launch = {"argv": [program("chromium"), "--new-window", *urls[w["address"]]], "cwd": base}
+        else:
+            launch = recipe(w, base, crowd[w["pid"]])
+        if not launch or (launch.get("single") and w["class"] in once):
+            continue
+        once.add(w["class"])
+        rect = [*w["at"], *w["size"]] if w["floating"] else None
+        out.append((slot(w, row["desktop"]), w["class"], plain(w["title"])[:200], launch, rect))
+    return out
+
+
+def save(db, only=None):
+    """Remember the windows of every open session, or of one. Returns True if something changed."""
+    live, _ = sync(db)
+    windows = clients()
+    changed = False
+    for row in db.execute("SELECT * FROM project WHERE desktop IS NOT NULL").fetchall():
+        if row["desktop"] not in live or row["hold"] or (only is not None and row["id"] != only):
+            continue
+        rows = capture(row, windows)
+        # An empty session keeps its last state: that is the one to come back to.
+        if not rows:
+            continue
+        db.execute("BEGIN IMMEDIATE")
+        # An open or close may have started while the browser was answering.
+        if db.execute("SELECT hold FROM project WHERE id = ?", (row["id"],)).fetchone()["hold"]:
+            db.execute("ROLLBACK")
+            continue
+        db.execute("DELETE FROM window WHERE project_id = ?", (row["id"],))
+        db.executemany("INSERT INTO window VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       [(row["id"], i, n, app, title, json.dumps(launch), rect and json.dumps(rect))
+                        for i, (n, app, title, launch, rect) in enumerate(rows)])
+        db.execute("REPLACE INTO saved VALUES (?, ?)", (row["id"], time.time()))
+        db.execute("COMMIT")
+        changed = True
+    return changed
+
+
+# ── open and close ──────────────────────────────────────────────────────────
+def hold(db, row, value):
+    db.execute("UPDATE project SET hold = ? WHERE id = ?", (value, row["id"]))
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def wait(seconds, test):
+    end = time.monotonic() + seconds
+    while True:
+        result = test()
+        if result or time.monotonic() > end:
+            return result
+        time.sleep(0.06)
+
+
+def restore(db, row):
+    rows = db.execute("SELECT * FROM window WHERE project_id = ? ORDER BY position", (row["id"],)).fetchall()
+    hold(db, row, "restoring")
+    missed, done = [], 0
+    try:
+        for i, w in enumerate(rows, 1):
+            say(f"Reopening {i} of {len(rows)}  ·  {friendly(w['app'])}")
+            launch = json.loads(w["launch"])
+            before = clients()
+            app = w["app"].lower()
+            # Starting it again would only jump to the one that is open.
+            if launch.get("single") and any(c["class"].lower() == app for c in before):
+                missed.append(friendly(w["app"]))
+                continue
+            target = row["desktop"] * 10 + w["slot"]
+            rect = ",".join(str(int(n)) for n in json.loads(w["rect"])) if w["rect"] else ""
+            hypr(f'require("land.stacks").expect("{quote(app, safe="")}",{target}' + (f",{{{rect}}}" if rect else "") + ")")
+            seen = {c["address"] for c in before}
+            cwd = launch["cwd"] if Path(launch["cwd"]).is_dir() else str(HOME)
+            try:
+                subprocess.Popen(launch["argv"], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+            except OSError:
+                missed.append(friendly(w["app"]))
+                continue
+            if wait(10, lambda: any(c["address"] not in seen and c["class"].lower() == app
+                                    and c["workspace"]["id"] == target for c in clients())):
+                done += 1
+            else:
+                missed.append(friendly(w["app"]))
+    finally:
+        hypr('require("land.stacks").expect()')
+        hold(db, row, None)
+    text = f"{row['name']}  ·  {done} window{'' if done == 1 else 's'} reopened"
+    say(text + (f"  ·  not {', '.join(dict.fromkeys(missed))}" if missed else ""))
+
+
+def open_project(db, key, how=None):
+    live, current = sync(db)
+    row = ensure(db, key)
+    number = row["desktop"]
+    if not how and (number is None or row["login"] != login()):
+        if db.execute("SELECT 1 FROM window WHERE project_id = ?", (row["id"],)).fetchone() and not (
+                number is not None and any(slot(w, number) for w in clients())):
+            raise Undecided(row["name"])
+    if number is None:
+        hold(db, row, None)
+        desktop("new", 0, row["name"])
+        wanted = row["name"].lower()
+        number = wait(2, lambda: next((n + 1 for n, name in desktops()[0].items() if name.lower() == wanted), None))
+        if not number:
+            raise Problem("Couldn't start the session")
+        number -= 1  # 0 is a session too
+    elif number != current:
+        desktop("switch", number)
+    db.execute("UPDATE project SET desktop = ?, opened = ?, login = ? WHERE id = ?",
+               (number, time.time(), login(), row["id"]))
+    row = find(db, key)
+    try:
+        follow(db, row)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        print(error, file=sys.stderr)
+    if how == "--restore":
+        restore(db, row)
+
+
+def close(db, key):
+    live, current = sync(db)
+    row = find(db, key)
+    if not row or row["desktop"] is None:
+        raise Problem("That session is not open")
+    number = row["desktop"]
+    if not row["hold"]:
+        save(db, row["id"])
+    hold(db, row, "closing")
+    mine = lambda: [w for w in clients() if slot(w, number)]  # noqa: E731
+    count = len(mine())
+    for w in mine():
+        hypr('hl.dispatch(hl.dsp.window.close({window="address:' + w["address"] + '"}))')
+    wait(6, lambda: not mine())
+    left = len(mine())
+    if left:
+        # Whatever asks about unsaved work. What was saved stays as it was.
+        desktop("switch", number)
+        raise Problem(f"{row['name']}  ·  {left} window{'' if left == 1 else 's'} still open")
+    if len(live) > 1:
+        desktop("delete", number)
+        if not wait(2, lambda: number not in desktops()[0]):
+            raise Problem("Return borrowed windows first")
+        sync(db)
+    db.execute("UPDATE project SET login = NULL, hold = NULL WHERE id = ?", (row["id"],))
+    say(f"{row['name']} closed" + (f"  ·  {count} window{'' if count == 1 else 's'} remembered" if count else ""))
+
+
+def forget(db, key):
+    row = find(db, key)
+    if not row or row["path"] or row["desktop"] is not None:
+        raise Problem("Only a closed session without a folder can be forgotten")
+    db.execute("DELETE FROM project WHERE id = ?", (row["id"],))
+    say(f"{row['name']} forgotten")
+
+
+def link(db, key, target):
+    sync(db)
+    row = find(db, key)
+    if not row:
+        raise Problem("No such session")
+    if target.startswith("tmux:"):
+        db.execute("UPDATE project SET tmux = ? WHERE id = ?", (target[5:], row["id"]))
+        return
+    path = os.path.realpath(target)
+    if not Path(path).is_dir():
+        raise Problem("That folder is gone")
+    db.execute("DELETE FROM project WHERE path = ? AND desktop IS NULL AND id != ?", (path, row["id"]))
+    db.execute("UPDATE project SET path = ? WHERE id = ?", (path, row["id"]))
+
+
+# ── a tmux session you started ──────────────────────────────────────────────
+def project_of(db, s):
+    """The project a tmux session belongs to, if there is one."""
+    rows = db.execute("SELECT * FROM project ORDER BY desktop IS NULL").fetchall()
+    for test in (lambda r: r["tmux"] == s["name"], lambda r: r["path"] == s["path"],
+                 lambda r: r["name"].lower() == s["name"].lower()):
+        for row in rows:
+            if test(row):
+                return row
+    return None
+
+
+def hook(db, name):
+    # Whoever made it gets a moment to mark it as theirs.
+    time.sleep(0.5)
+    sync(db)
+    s = next((s for s in sessions() if s["name"] == name), None)
+    if not s or s["prepared"] or time.time() - int(s["server"].split(":")[1]) < 60:
+        return  # gone, made for a review, or brought back after a reboot
+    if review.call("tmux", "show-environment", "-t", s["id"], "MARBLE_PROJECT", check=False) == "MARBLE_PROJECT=1":
+        return
+    row = project_of(db, s)
+    if row and row["desktop"] is not None:
+        return
+    review.call("qs", "ipc", "call", "projects", "offer", name, row["name"] if row else label_for(s))
+
+
+def label_for(s):
+    """A tmux session right in a project folder is that project."""
+    path = Path(s["path"])
+    return path.name if path.parent in ROOTS else s["name"].strip("-") or s["name"]
+
+
+def adopt(db, name):
+    sync(db)
+    s = next((s for s in sessions() if s["name"] == name), None)
+    if not s:
+        raise Problem("That tmux session is gone")
+    row = project_of(db, s)
+    if not row:
+        path = Path(s["path"])
+        label = free_name(db, label_for(s))
+        db.execute("INSERT INTO project (name) VALUES (?)", (label,))
+        row = db.execute("SELECT * FROM project WHERE name = ?", (label,)).fetchone()
+        if path != HOME and path.is_dir():
+            db.execute("UPDATE project SET path = ? WHERE id = ?", (str(path), row["id"]))
+    db.execute("UPDATE project SET tmux = ? WHERE id = ?", (name, row["id"]))
+    row = db.execute("SELECT * FROM project WHERE id = ?", (row["id"],)).fetchone()
+    open_project(db, row["path"] or row["name"])
+
+
+# ── the background part ─────────────────────────────────────────────────────
+def watch(db):
+    lock = (Path(os.environ["XDG_RUNTIME_DIR"]) / "marble-project.lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
+    db.execute("UPDATE project SET hold = NULL WHERE hold = 'restoring'")
+    path = Path(os.environ["XDG_RUNTIME_DIR"]) / "hypr" / login() / ".socket2.sock"
+    with closing(socket.socket(socket.AF_UNIX)) as events:
+        events.connect(str(path))
+        due, swept, buffer = time.time() + 5, 0, b""
+
+        def attempt(work):
+            try:
+                return work()
+            except (OSError, ValueError, KeyError, RuntimeError, sqlite3.Error, subprocess.SubprocessError) as error:
+                print(error, file=sys.stderr, flush=True)
+
+        while True:
+            now = time.time()
+            ready, _, _ = select.select([events], [], [], max(0.05, min(due, swept + 600) - now))
+            if ready:
+                data = events.recv(65536)
+                if not data:
+                    return  # Hyprland is gone: leave everything as it was
+                buffer += data
+                *lines, buffer = buffer.split(b"\n")
+                now = time.time()
+                for line in lines:
+                    name, _, value = line.decode(errors="replace").partition(">>")
+                    if name in ("openwindow", "movewindow", "changefloatingmode"):
+                        due = min(due, now + 2)
+                        if name == "openwindow":
+                            attempt(lambda: reopened(db, value))
+                    elif name == "closewindow":
+                        # Logging out closes everything too, and must not be saved.
+                        due = now + 20
+                    elif name == "custom" and value == "marble-session changed":
+                        attempt(lambda: switched(db))
+                    elif name == "custom" and value in ("marble-session renamed", "marble-session deleted"):
+                        attempt(lambda: sync(db))
+            now = time.time()
+            if now >= due:
+                due = now + 120
+                attempt(lambda: save(db))
+            if now >= swept + 600:
+                swept = now
+                closed = attempt(lambda: sweep(db))
+                if closed:
+                    review.notice("Closed " + ", ".join(closed) + (" · tmux, unused for a week"))
+
+
+def switched(db):
+    live, current = sync(db)
+    row = db.execute("SELECT * FROM project WHERE desktop = ?", (current,)).fetchone()
+    if row:
+        follow(db, row)
+
+
+def reopened(db, value):
+    """New work in a session that refused to close: start remembering again."""
+    address = "0x" + value.split(",")[0]
+    window = next((w for w in clients() if w["address"] == address), None)
+    if window and not window["floating"] and window["workspace"]["id"] > 0:
+        db.execute("UPDATE project SET hold = NULL WHERE hold = 'closing' AND desktop = ?", (window["workspace"]["id"] // 10,))
+
+
+def main(argv):
+    op, *args = argv or ["list"]
+    with closing(database()) as db:
+        if op == "list":
+            print(json.dumps(listing(db)))
+        elif op == "open":
+            open_project(db, *args)
+        elif op in ("close", "forget", "adopt", "hook", "link"):
+            globals()[op](db, *args)
+        elif op == "watch":
+            watch(db)
+        else:
+            sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except Undecided:
+        sys.exit(3)
+    except Problem as problem:
+        sys.exit(str(problem))
+    except (OSError, RuntimeError, ValueError, sqlite3.Error, subprocess.SubprocessError) as error:
+        sys.exit(f"Projects: {error}")
