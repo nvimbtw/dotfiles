@@ -18,7 +18,7 @@ IslandView {
             ["F", "Organize downloads"], ["Print", "Select screenshot"],
             ["D", "Desktop sessions"], ["Scroll", "Step through spaces"],
             ["R", "Restart shell"], ["W", "Clear clipboard history"]
-        ], "Shift for window actions  ·  Ctrl to resize  ·  Tap Super for overview"],
+        ], "Shift: windows  ·  Ctrl: resize  ·  Tap Super: overview  ·  Super K: find anything"],
         shift: ["Alt + Shift", "Window actions", [
             ["1–0", "Move to workspace"], ["S", "Return summoned window"],
             ["Tab", "Switch backwards"], ["E", "Open regular files"],

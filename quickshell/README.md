@@ -6,7 +6,7 @@ colours read live from `~/.config/theme/out/dark/colors.json`.
 
 ```
 qs -d --no-duplicate          start (Hyprland autostart does this)
-qs kill; qs -d --no-duplicate restart                       ALT+R
+bin/restart-shell             restart                       ALT+R
 qs log                        the running instance's log
 ```
 
@@ -19,7 +19,7 @@ leave notifications deaf, or hang a restart. After edits, ALT+R.
 |---|---|---|
 | **bar** | `bar/Bar.qml` | folio (`II · V`, Fraunces italic), date · time, the rail (net · battery · volume, values on hover or when something is wrong), a shooting star with the notification count |
 | **island** | `island/Island.qml` | one capsule that springs between views; priority: finder · player · toast · OSD · mode · earbuds just connected · keyboard layout (only when not English — click to switch back) · media (earbuds glyph in place of the cover while connected) · earbuds battery · idle |
-| **finder** | `island/Finder.qml` | apps, windows, run, and `marble-menu` pickers — all grown out of the island |
+| **finder** | `island/Finder.qml` | everything at once (`services/Search.qml`), or just apps, windows, run, logins, and `marble-menu` pickers — all grown out of the island |
 | **tray** | `panels/Tray.qml` | notifications as a page; a crescent unfolds when it is empty |
 | **lock** | `lock/Lock.qml` | star charts in the margins, a paper star above a Fraunces clock |
 | **theme** | `Theme.qml` | every colour, font, size and motion constant |
@@ -31,9 +31,11 @@ NetworkManager, Hyprland and the notification server — no polling scripts.
 
 | | |
 |---|---|
+| `SUPER+K` | find or run anything (laptop mode) |
 | `ALT+Space` → `D` / `W` / `R` | apps / windows / run (programs on `$PATH`) |
 | `ALT+Space` → `Shift+T` | timer (or just type `25m tea` into the app finder) |
-| `ALT+Space` → `P S G K T C B N M` | the menus in `menus/` (passwords, system, search, calc, tasks, clipboard, bluetooth, network, pacman) |
+| `ALT+Space` → `P` | Bitwarden logins |
+| `ALT+Space` → `S G K T C B N M` | the menus in `menus/` (system, search, calc, tasks, clipboard, bluetooth, network, pacman) |
 | `ALT+N` · `ALT+Shift+N` | tray · do not disturb |
 | `ALT+C` | player |
 | `ALT+Y` | lock (falls back to hyprlock if the shell is down) |
@@ -42,6 +44,41 @@ NetworkManager, Hyprland and the notification server — no polling scripts.
 Finder: type to filter, arrows / Tab / Ctrl+N,P to move, Enter to take,
 Shift+Enter to take exactly what you typed, Escape or a click away to close.
 In apps, start with `>` to run a shell line.
+
+## Super+K
+
+One fuzzy search over apps, windows, desktop sessions, Wi-Fi, Bluetooth,
+logins, programs on `$PATH`, shell actions and the script menus. It also
+answers `25m tea`, `256/4`, `15% of 80`, `vol 40`, `brightness 60`,
+`github.com` and `> shell command`; a web search is always the last row.
+
+Enter takes the row, Ctrl+Enter its second action (bring a window here, copy
+a username). Wi-Fi, Passwords, Timer and Windows open in place; Backspace on
+the empty field returns. Shutting down, restarting, turning Wi-Fi off and
+clearing the clipboard history ask for a second Enter.
+
+It learns from what you pick: a pick counts half as much every two weeks, and
+an exact name still wins. The log is SQLite, three tables: `search` (unique
+texts), `ran` (unique things), and `search_ran` (one row per pick, with its
+time in ms). Logins, sums, web searches, `>` commands and anything needing a
+second Enter are never written to it.
+
+```sh
+sqlite3 ~/.local/share/quickshell/QML/OfflineStorage/Databases/$(printf marble-finder | md5sum | cut -c1-32).sqlite \
+  "SELECT datetime(at/1000,'unixepoch','localtime'), text, label FROM search_ran
+   JOIN search ON search.id=search_id JOIN ran ON ran.id=ran_id ORDER BY at DESC LIMIT 20"
+```
+
+**Logins** come from Bitwarden through `bin/marble-pass`. *Sync passwords*
+asks for the master password, copies the vault's logins into the login
+keyring, and locks Bitwarden again. The shell only ever holds names and
+usernames; a secret goes from the keyring to the clipboard when you take its
+row, is marked sensitive so cliphist skips it, and is cleared after 45
+seconds. Anything running as you can read an unlocked keyring.
+
+Tests: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input
+tests/tst_fuzzy.qml` and `python3 -B tests/test_pass.py`. Never drive the
+finder itself against the live session buses: its rows do real things.
 
 ## The split
 

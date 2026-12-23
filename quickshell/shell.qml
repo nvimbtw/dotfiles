@@ -343,6 +343,13 @@ ShellRoot {
         function toggle(): void {
             shell.launcherToggled("apps");
         }
+        // Keyboard only: tablet mode keeps its own app finder.
+        function all(): void {
+            if (!lock.locked && !Tablet.active) shell.launcherToggled("all");
+        }
+        function passwords(): void {
+            if (!lock.locked) shell.launcherToggled("passwords");
+        }
         function overview(): void {
             if (!lock.locked) shell.overviewToggled();
         }

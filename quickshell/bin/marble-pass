@@ -1,0 +1,207 @@
+#!/usr/bin/env -S python3 -I
+"""Bitwarden logins for the finder, kept in the login keyring.
+
+    marble-pass sync                master password on stdin; refresh the copy
+    marble-pass index [--unlock]    names and usernames as JSON, no secrets
+    marble-pass copy ID password|totp|user
+
+The keyring holds two entries: an index the finder reads, and the vault,
+which only `copy` opens. Secrets go through pipes, never through arguments,
+the environment or a file.
+"""
+import base64
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import time
+from urllib.parse import parse_qs, urlparse
+
+HOLD = 45  # seconds a copied secret stays on the clipboard
+# Written in plain text by the old bitwarden.sh menu.
+LEGACY = Path.home() / ".cache/bw_vault.json"
+WHERE = ("application", "marble-pass", "kind")
+
+
+class Problem(Exception):
+    """A message short enough for the island."""
+
+
+def store(kind, value):
+    text = json.dumps(value)
+    done = subprocess.run(["secret-tool", "store", f"--label=Marble finder ({kind})", *WHERE, kind],
+                          input=text, text=True, capture_output=True)
+    if done.returncode or load(kind) != value:
+        raise Problem("Couldn't save to the keyring")
+
+
+def load(kind):
+    done = subprocess.run(["secret-tool", "lookup", *WHERE, kind], text=True, capture_output=True)
+    if done.returncode or not done.stdout:
+        return None
+    return json.loads(done.stdout)
+
+
+def locked():
+    done = subprocess.run(["busctl", "--user", "get-property", "org.freedesktop.secrets",
+                           "/org/freedesktop/secrets/aliases/default",
+                           "org.freedesktop.Secret.Collection", "Locked"], text=True, capture_output=True)
+    return done.stdout.strip() != "b false"
+
+
+def bw(*args, session=None, **options):
+    env = dict(os.environ, BW_NOINTERACTION="true")
+    env.pop("BW_SESSION", None)
+    if session:
+        env["BW_SESSION"] = session
+    return subprocess.run(["bw", *args], env=env, text=True, capture_output=True, timeout=120, **options)
+
+
+def host(uri):
+    parsed = urlparse(uri if "://" in uri else "//" + uri)
+    return parsed.hostname or ""
+
+
+def split(items):
+    """Separate what the finder may show from what only `copy` may read."""
+    index, vault = [], {}
+    for item in items:
+        login = item.get("login") or {}
+        if not login.get("password") and not login.get("totp"):
+            continue
+        index.append({
+            "id": item["id"], "name": item.get("name") or "Untitled", "user": login.get("username") or "",
+            "hosts": sorted({h for h in (host(u.get("uri") or "") for u in login.get("uris") or []) if h}),
+            "password": bool(login.get("password")), "totp": bool(login.get("totp")),
+        })
+        vault[item["id"]] = {"password": login.get("password") or "", "totp": login.get("totp") or ""}
+    index.sort(key=lambda entry: (entry["name"].lower(), entry["user"].lower()))
+    return index, vault
+
+
+def sync():
+    master = sys.stdin.readline().rstrip("\n")
+    if not master:
+        raise Problem("No master password")
+    done = bw("unlock", "--raw", "--passwordfile", "/dev/stdin", input=master + "\n")
+    session = done.stdout.strip()
+    if done.returncode or not session:
+        if "not logged in" in done.stderr.lower():
+            raise Problem("Not logged in · run bw login")
+        wrong = re.search(r"master password|decrypt", done.stderr, re.I)
+        raise Problem("Wrong master password" if wrong else "Bitwarden didn't unlock")
+    try:
+        if bw("sync", session=session).returncode:
+            # Unlocking is local, so an expired login only shows up here; bw
+            # then signs itself out.
+            if '"unauthenticated"' in bw("status").stdout:
+                raise Problem("Bitwarden login expired · run bw login")
+            raise Problem("Couldn't reach Bitwarden")
+        listing = bw("list", "items", session=session)
+        if listing.returncode:
+            raise Problem("Couldn't read the vault")
+        index, vault = split(json.loads(listing.stdout))
+    finally:
+        bw("lock")
+    if not index:
+        raise Problem("The vault has no logins")
+    store("vault", vault)
+    store("index", {"synced": int(time.time()), "items": index})
+    LEGACY.unlink(missing_ok=True)
+    print(len(index))
+
+
+def index(unlock):
+    if locked() and not unlock:
+        print(json.dumps({"locked": True, "synced": 0, "items": []}))
+        return
+    found = load("index")
+    if found is None and locked():
+        raise Problem("The keyring is still locked")
+    print(json.dumps({"locked": False, **(found or {"synced": 0, "items": []})}))
+
+
+def totp(secret, now):
+    """RFC 6238, from a bare base32 key or an otpauth:// address."""
+    digits, period, algorithm = 6, 30, "sha1"
+    if secret.startswith("otpauth://"):
+        options = {key: values[0] for key, values in parse_qs(urlparse(secret).query).items()}
+        secret = options.get("secret", "")
+        digits, period = int(options.get("digits", 6)), int(options.get("period", 30))
+        algorithm = options.get("algorithm", "SHA1").lower()
+    elif "://" in secret:
+        raise Problem("Unsupported two-factor type")
+    if algorithm not in ("sha1", "sha256", "sha512"):
+        raise Problem("Unsupported two-factor type")
+    key = re.sub(r"[\s=-]", "", secret).upper()
+    try:
+        raw = base64.b32decode(key + "=" * (-len(key) % 8))
+    except ValueError:
+        raise Problem("Unreadable two-factor key") from None
+    digest = hmac.new(raw, struct.pack(">Q", int(now) // period), getattr(hashlib, algorithm)).digest()
+    start = digest[-1] & 15
+    number = struct.unpack(">I", digest[start:start + 4])[0] & 0x7FFFFFFF
+    return str(number % 10 ** digits).zfill(digits)
+
+
+def clip(text, secret):
+    """Serve the clipboard. A secret is marked sensitive, which cliphist skips,
+    and `timeout` ends the server so the clipboard empties by itself. If
+    something else is copied first, wl-copy leaves on its own."""
+    command = ["wl-copy", "--type", "text/plain"]
+    if secret:
+        command = ["timeout", str(HOLD), *command, "--foreground", "--sensitive"]
+    # wl-copy spools its input to a temporary file; keep that in memory.
+    env = dict(os.environ, TMPDIR=os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+    server = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, env=env, start_new_session=True)
+    try:
+        server.stdin.write(text.encode())
+        server.stdin.close()
+        if server.wait(0.3):
+            raise Problem("Couldn't reach the clipboard")
+    except subprocess.TimeoutExpired:
+        pass
+    except BrokenPipeError:
+        raise Problem("Couldn't reach the clipboard") from None
+
+
+def copy(ident, field):
+    if field == "user":
+        entries = (load("index") or {}).get("items", [])
+        value = next((entry["user"] for entry in entries if entry["id"] == ident), "")
+    else:
+        value = (load("vault") or {}).get(ident, {}).get(field, "")
+        if field == "totp" and value:
+            value = totp(value, time.time())
+    if not value:
+        raise Problem("Nothing to copy")
+    clip(value, field != "user")
+
+
+def main(args):
+    try:
+        if args == ["sync"]:
+            sync()
+        elif args in (["index"], ["index", "--unlock"]):
+            index("--unlock" in args)
+        elif len(args) == 3 and args[0] == "copy" and args[2] in ("password", "totp", "user"):
+            copy(args[1], args[2])
+        else:
+            sys.exit(__doc__)
+    except Problem as problem:
+        print(problem, file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        # Never the message: it could quote what was being read.
+        print(f"Passwords failed ({type(error).__name__})", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

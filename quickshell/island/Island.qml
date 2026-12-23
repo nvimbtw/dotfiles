@@ -29,7 +29,7 @@ Item {
     property bool contextOpen: false
     property alias contextMenu: contextView
     property bool launcherOpen: false
-    property string finderMode: "apps"   // apps | windows | pick
+    property string finderMode: "apps"   // Finder.qml lists them
     property bool playerOpen: false
     property bool timerOpen: false
     property string osdKind: ""          // "volume" | "brightness" | ""
@@ -719,6 +719,7 @@ Item {
             availableWidth: island.availableWidth
             active: island.kind === "launcher"
             onCloseRequested: island.launcherOpen = false
+            onModeRequested: mode => island.finderMode = mode
         }
     }
 }

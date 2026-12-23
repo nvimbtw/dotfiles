@@ -7,8 +7,12 @@ import "../services"
 import "../components"
 import ".."
 
-// The finder, grown out of the island. One surface, three kinds of list:
+// The finder, grown out of the island. One surface, several kinds of list:
 //
+//   all      Super+K: everything at once (services/Search.qml finds and
+//            ranks it). Ctrl+Enter takes a row's second action; the modes
+//            below open in place, and Backspace on an empty field returns
+//   passwords  Bitwarden logins from the keyring, and syncing them
 //   apps     desktop entries, ranked by what you actually open;
 //            start with ">" to run a shell command instead
 //   windows  every open window, by title and class
@@ -28,6 +32,12 @@ IslandView {
 
     property string mode: "apps"
     signal closeRequested
+    signal modeRequested(string mode)
+
+    readonly property bool all: mode === "all"
+    property bool nested: false      // opened from "all"; Backspace goes back
+    property var armed: null         // a dangerous row, waiting for its second Enter
+    property bool vaultAsk: false    // passwords mode wants the master password
 
     property string query: ""
     property int selected: 0
@@ -88,8 +98,8 @@ IslandView {
     readonly property var req: Picker.request
     // the network waiting for its password (wifi mode)
     property var wifiAsk: null
-    readonly property bool password: (mode === "pick" && (req?.password ?? false)) || (mode === "wifi" && wifiAsk !== null)
-    readonly property string prompt: mode === "pick" ? (req?.prompt ?? "") : mode === "summon" ? "Summon" : mode === "windows" ? "Windows" : mode === "run" ? "Run" : mode === "timer" ? "Timer" : mode === "wifi" ? (wifiAsk ? "Password" : "Wi-Fi") : ""
+    readonly property bool password: (mode === "pick" && (req?.password ?? false)) || (mode === "wifi" && wifiAsk !== null) || (mode === "passwords" && vaultAsk)
+    readonly property string prompt: mode === "pick" ? (req?.prompt ?? "") : mode === "summon" ? "Summon" : mode === "windows" ? "Windows" : mode === "run" ? "Run" : mode === "timer" ? "Timer" : mode === "wifi" ? (wifiAsk ? "Password" : "Wi-Fi") : mode === "passwords" ? (vaultAsk ? "Bitwarden" : "Passwords") : ""
     readonly property string placeholder: {
         if (mode === "pick")
             return req?.placeholder || (password ? "Password" : (req?.items?.length ? "Filter…" : "Type…"));
@@ -103,6 +113,10 @@ IslandView {
             return "25m focus, 1h30, 90s…";
         if (mode === "wifi")
             return wifiAsk ? "for " + wifiAsk.name : (Networking.wifiEnabled ? "Filter networks…" : "Wi-Fi is off");
+        if (mode === "passwords")
+            return vaultAsk ? "Master password" : "Filter logins…";
+        if (all)
+            return "Search or run anything…";
         return "Open…";
     }
 
@@ -132,7 +146,30 @@ IslandView {
             onStreamFinished: root.bins = text.split("\n").filter(b => b)
         }
     }
-    onModeChanged: if (mode === "run" && !binScan.running) binScan.running = true
+    onModeChanged: {
+        if (mode === "run" && !binScan.running)
+            binScan.running = true;
+        if (active) {
+            // moved between "all" and one of its modes without folding
+            Net.scan(mode === "wifi");
+            reset();
+            // `results` may still be the old list at this point
+            Qt.callLater(() => {
+                if (!query)
+                    selected = firstChoice();
+            });
+        }
+    }
+
+    // Open one of the other lists in place of "all".
+    function enter(row) {
+        const net = row.ask ? Net.networks.find(n => n.name === row.network) ?? null : null;
+        nested = nested || all;
+        input.text = "";
+        modeRequested(row.mode === "sync" ? "passwords" : row.mode || "wifi");
+        vaultAsk = row.mode === "sync";
+        wifiAsk = net;
+    }
 
     function score(text, q) {
         const t = text.toLowerCase();
@@ -152,11 +189,15 @@ IslandView {
     }
 
     function iconFor(name) {
-        return name ? (Quickshell.iconPath(name, true) || Quickshell.iconPath(name.toLowerCase(), true) || "") : "";
+        return Search.iconFor(name);
     }
 
     readonly property var results: {
         const q = query.trim().toLowerCase();
+        if (mode === "all")
+            return Search.find(query);
+        if (mode === "passwords")
+            return vaultAsk ? [] : Search.findLogins(query);
         if (mode === "pick") {
             if (password)
                 return [];
@@ -173,29 +214,8 @@ IslandView {
             return out.map(x => x.it);
         }
         if (mode === "windows" || mode === "summon") {
-            const wins = Hyprland.toplevels.values.filter(t => mode !== "summon" ||
-                    (t.workspace?.id > 0 && t.workspace.id !== Hyprland.focusedWorkspace?.id && !t.lastIpcObject?.pinned)
-                ).map(t => ({
-                        label: t.title || "(untitled)",
-                        sub: t.lastIpcObject?.class ?? "",
-                        icon: iconFor(t.lastIpcObject?.class ?? ""),
-                        ws: Desktops.logical(t.workspace?.id ?? 0),
-                        session: Desktops.owner(t.workspace?.id ?? 0),
-                        address: t.address
-                    }));
-            const f = !q ? wins : wins.filter(w => score(w.label, q) > 0 || score(w.sub, q) > 0 || score(w.session?.name ?? "", q) > 0);
-            const roman = n => [["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]].reduce((acc, [k, v]) => {
-                    while (n >= v) {
-                        acc += k;
-                        n -= v;
-                    }
-                    return acc;
-                }, "");
-            const rank = w => !w.session || w.session.id === Desktops.current ? -1 : w.session.id;
-            return f.sort((a, b) => rank(a) - rank(b) || a.ws - b.ws).map(w => Object.assign(w, {
-                        sub: (Desktops.items.length > 1 ? (w.session?.name ?? "Shared") + "  ·  " : "")
-                            + w.sub.split(".").pop().toLowerCase() + (w.ws > 0 ? "  ·  " + roman(w.ws) : "")
-                    }));
+            const wins = Search.windows().filter(w => mode !== "summon" || w.elsewhere);
+            return !q ? wins : wins.filter(w => score(w.label, q) > 0 || score(w.app, q) > 0 || score(w.session?.name ?? "", q) > 0);
         }
         if (mode === "wifi") {
             if (wifiAsk)
@@ -276,7 +296,58 @@ IslandView {
     // ── taking a choice ─────────────────────────────────────────────────
     property bool answered: false
 
-    function take(row, typedOnly) {
+    function takeAny(row, alternate) {
+        if (!row || (alternate && !row.altVerb))
+            return;
+        if (row.danger && armed !== row) {
+            armed = row;
+            return;
+        }
+        if (all)
+            Search.learn(query, row);
+        if (row.mode || row.ask) {
+            enter(row);
+            return;
+        }
+        if (row.address) {
+            focusWindow(row.address, alternate);
+            return;
+        }
+        closeRequested();
+        if (alternate)
+            row.alt();
+        else if (row.network) {
+            const net = Net.networks.find(n => n.name === row.network);
+            if (net)
+                Net.join(net, "");
+        } else if (row.run)
+            Quickshell.execDetached(["sh", "-c", row.run]);
+        else
+            row.go();
+    }
+
+    function focusWindow(address, summon) {
+        // Keep the address even if closing the finder rebuilds the results.
+        windowFocus.destination = summon ? (Hyprland.focusedWorkspace?.id ?? 0) : 0;
+        windowFocus.address = address;
+        closeRequested();
+        windowFocus.restart();
+    }
+
+    function take(row, typedOnly, alternate) {
+        if (vaultAsk) {
+            const master = input.text;
+            if (master) {
+                input.text = "";
+                Search.sync(master);
+                closeRequested();
+            }
+            return;
+        }
+        if (all || mode === "passwords") {
+            takeAny(row, alternate);
+            return;
+        }
         if (mode === "pick") {
             answered = true;
             if (typedOnly || !row)
@@ -319,11 +390,7 @@ IslandView {
         if (row.timer) {
             Timers.start(row.timer.ms, row.timer.label);
         } else if (mode === "windows" || mode === "summon") {
-            // Keep the address even if closing the finder rebuilds the results.
-            windowFocus.destination = mode === "summon" ? (Hyprland.focusedWorkspace?.id ?? 0) : 0;
-            windowFocus.address = row.address;
-            closeRequested();
-            windowFocus.restart();
+            focusWindow(row.address, mode === "summon");
             return;
         } else if (row.run) {
             Quickshell.execDetached(["sh", "-c", row.run]);
@@ -366,6 +433,14 @@ IslandView {
         answered = false;
         voiceToken = "";
         wifiAsk = null;
+        vaultAsk = false;
+        armed = null;
+        if (mode === "all") {
+            nested = false;
+            Search.refresh();
+        } else if (mode === "passwords") {
+            Search.readLogins(false);
+        }
         query = "";
         input.text = "";
         selected = firstChoice();
@@ -385,16 +460,27 @@ IslandView {
         if (active) {
             reset();
             mark.play();
-        } else if (mode === "pick" && !answered) {
-            // folded away without an answer: tell the script
-            Picker.finish(false, "");
+        } else {
+            nested = false;
+            vaultAsk = false;
+            input.text = "";
+            if (mode === "pick" && !answered)
+                // folded away without an answer: tell the script
+                Picker.finish(false, "");
         }
     }
-    onQueryChanged: selected = query ? 0 : firstChoice()
+    onQueryChanged: {
+        armed = null;
+        selected = query ? 0 : firstChoice();
+    }
+    onSelectedChanged: armed = null
 
     readonly property int shownRows: Math.min(results.length, visibleRows)
     implicitWidth: Math.min(580, availableWidth)
-    implicitHeight: 60 + (shownRows ? shownRows * rowH + 16 : 0)
+    readonly property int headingH: 24
+    readonly property int listHeight: shownRows * rowH + results.slice(0, shownRows).filter(r => r.heading).length * headingH
+    readonly property bool hints: (all || nested || mode === "passwords") && shownRows > 0
+    implicitHeight: 60 + (shownRows ? listHeight + 16 : 0) + (hints ? 36 : 0)
 
     // ── the search line ─────────────────────────────────────────────────
     Item {
@@ -468,12 +554,19 @@ IslandView {
                     } else {
                         root.closeRequested();
                     }
+                } else if (event.key === Qt.Key_Backspace && !input.text && root.nested) {
+                    if (root.wifiAsk)
+                        root.wifiAsk = null;
+                    else
+                        root.modeRequested("all");
                 } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J))) {
                     root.selected = Math.min(root.results.length - 1, root.selected + 1);
                 } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K))) {
                     root.selected = Math.max(0, root.selected - 1);
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                    root.take(root.results[root.selected], event.modifiers & Qt.ShiftModifier);
+                    // a held Enter must not confirm what it just asked about
+                    if (!event.isAutoRepeat)
+                        root.take(root.results[root.selected], event.modifiers & Qt.ShiftModifier, !!ctrl);
                 } else {
                     return;
                 }
@@ -536,7 +629,7 @@ IslandView {
         anchors.topMargin: 8
         x: 8
         width: parent.width - 16
-        height: root.shownRows * root.rowH
+        height: root.listHeight
         clip: true
         model: root.results
         currentIndex: root.selected
@@ -544,9 +637,15 @@ IslandView {
         highlightFollowsCurrentItem: true
         highlightMoveDuration: Theme.fast
         highlightMoveVelocity: -1
-        highlight: Rectangle {
-            radius: 12
-            color: Theme.shade
+        highlightResizeDuration: 0
+        highlight: Item {
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: root.rowH
+                radius: 12
+                color: Theme.shade
+            }
         }
 
         delegate: Item {
@@ -554,71 +653,158 @@ IslandView {
             required property var modelData
             required property int index
             width: list.width
-            height: root.rowH
+            height: root.rowH + heading.height
             readonly property bool current: index === root.selected
+            readonly property bool confirming: root.armed !== null && root.armed === root.results[index]
 
-            Image {
-                id: icon
+            Text {
+                id: heading
                 x: 14
-                anchors.verticalCenter: parent.verticalCenter
-                width: visible ? 20 : 0
-                height: 20
-                visible: !!rowItem.modelData.icon
-                source: rowItem.modelData.icon ?? ""
-                sourceSize: Qt.size(40, 40)
-                smooth: true
-            }
-            Text {
-                id: glyphText
-                x: 14
-                anchors.verticalCenter: parent.verticalCenter
-                width: visible ? 20 : 0
-                visible: !rowItem.modelData.icon && !!rowItem.modelData.glyph
-                text: rowItem.modelData.glyph ?? ""
-                color: rowItem.modelData.tone ?? Theme.inkDim
-                font.family: Theme.icons
-                font.pixelSize: 15
-                horizontalAlignment: Text.AlignHCenter
-            }
-            Text {
-                id: name
-                anchors {
-                    left: icon.visible ? icon.right : glyphText.visible ? glyphText.right : parent.left
-                    leftMargin: 14
-                    right: sub.left
-                    rightMargin: 12
-                    verticalCenter: parent.verticalCenter
-                }
-                text: rowItem.modelData.label
-                color: rowItem.current ? Theme.ink : Theme.inkDim
-                font.family: root.mode === "pick" ? Theme.mono : Theme.sans
-                font.pixelSize: root.mode === "pick" ? 13 : 14
-                elide: Text.ElideRight
-                maximumLineCount: 1
-                textFormat: Text.PlainText
-            }
-            Text {
-                id: sub
-                anchors {
-                    right: parent.right
-                    rightMargin: 16
-                    verticalCenter: parent.verticalCenter
-                }
-                width: Math.min(implicitWidth, parent.width * 0.42)
-                textFormat: Text.PlainText
-                text: rowItem.modelData.sub ?? ""
+                height: text ? root.headingH : 0
+                verticalAlignment: Text.AlignVCenter
+                text: rowItem.modelData.heading ?? ""
                 color: Theme.muted
                 font.family: Theme.sans
                 font.pixelSize: 12
-                elide: Text.ElideRight
-                horizontalAlignment: Text.AlignRight
             }
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onEntered: root.selected = rowItem.index
-                onClicked: root.take(rowItem.modelData, false)
+            Item {
+                id: line
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: root.rowH
+
+                Image {
+                    id: icon
+                    x: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: visible ? 20 : 0
+                    height: 20
+                    visible: !!rowItem.modelData.icon
+                    source: rowItem.modelData.icon ?? ""
+                    sourceSize: Qt.size(40, 40)
+                    smooth: true
+                }
+                Text {
+                    id: glyphText
+                    x: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: visible ? 20 : 0
+                    visible: !rowItem.modelData.icon && !!rowItem.modelData.glyph
+                    text: rowItem.modelData.glyph ?? ""
+                    color: rowItem.modelData.tone ?? Theme.inkDim
+                    font.family: Theme.icons
+                    font.pixelSize: 15
+                    horizontalAlignment: Text.AlignHCenter
+                }
+                Text {
+                    id: name
+                    anchors {
+                        left: icon.visible ? icon.right : glyphText.visible ? glyphText.right : parent.left
+                        leftMargin: 14
+                        right: sub.left
+                        rightMargin: 12
+                        verticalCenter: parent.verticalCenter
+                    }
+                    text: rowItem.confirming ? rowItem.modelData.label + "?  Press Enter again" : rowItem.modelData.label
+                    color: rowItem.confirming ? Theme.terracotta : rowItem.current ? Theme.ink : Theme.inkDim
+                    font.family: root.mode === "pick" ? Theme.mono : Theme.sans
+                    font.pixelSize: root.mode === "pick" ? 13 : 14
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    textFormat: Text.PlainText
+                }
+                Text {
+                    id: sub
+                    anchors {
+                        right: badge.visible ? badge.left : parent.right
+                        rightMargin: badge.visible ? 10 : 16
+                        verticalCenter: parent.verticalCenter
+                    }
+                    width: Math.min(implicitWidth, parent.width * 0.42)
+                    textFormat: Text.PlainText
+                    text: rowItem.modelData.sub ?? ""
+                    color: Theme.muted
+                    font.family: Theme.sans
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignRight
+                }
+                KeyBadge {
+                    id: badge
+                    visible: !!rowItem.modelData.keys
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: rowItem.modelData.keys ?? ""
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    // on movement, not on entering: rows sliding under a
+                    // resting pointer must not take the selection
+                    onPositionChanged: root.selected = rowItem.index
+                    onClicked: root.take(root.results[rowItem.index], false, false)
+                }
+            }
+        }
+    }
+
+    // ── what the keys do to the highlighted row ─────────────────────────
+    Item {
+        id: foot
+        readonly property var row: root.results[root.selected] ?? null
+        visible: root.hints
+        anchors.top: list.bottom
+        anchors.topMargin: 8
+        x: 18
+        width: parent.width - 36
+        height: 36
+
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: Theme.alpha(Theme.hairline, 0.6)
+        }
+        Row {
+            anchors.left: parent.left
+            anchors.leftMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 18
+            Repeater {
+                model: [["Enter", foot.row?.verb ?? ""], ["Ctrl Enter", foot.row?.altVerb ?? ""]].filter(h => h[1])
+                Row {
+                    id: hint
+                    required property var modelData
+                    spacing: 8
+                    KeyBadge {
+                        text: hint.modelData[0]
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: hint.modelData[1]
+                        color: Theme.inkDim
+                        font.family: Theme.sans
+                        font.pixelSize: 12
+                    }
+                }
+            }
+        }
+        Row {
+            visible: root.nested
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+            KeyBadge {
+                text: "Backspace"
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Everything"
+                color: Theme.inkDim
+                font.family: Theme.sans
+                font.pixelSize: 12
             }
         }
     }

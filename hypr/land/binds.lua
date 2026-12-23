@@ -30,7 +30,7 @@ hl.define_submap("finder", function()
         hl.dispatch(hl.dsp.submap("reset"))
     end)
     hl.bind("P", function()
-        hl.dispatch(hl.dsp.exec_cmd(menus .. "bitwarden.sh"))
+        hl.dispatch(hl.dsp.exec_cmd("qs ipc call launcher passwords"))
         hl.dispatch(hl.dsp.submap("reset"))
     end)
     hl.bind("S", function()
@@ -76,6 +76,9 @@ hl.define_submap("finder", function()
     hl.bind("escape", hl.dsp.submap("reset"))
 end)
 
+-- One search over all of the above, and more (quickshell/services/Search.qml)
+hl.bind("SUPER + K", hl.dsp.exec_cmd("qs ipc call launcher all"), { description = "Find or run anything" })
+
 -- A bare Super tap opens the overview. Cancel as soon as another key
 -- joins it, including compositor-independent layout switching via Super+Space.
 local superKey
@@ -101,7 +104,7 @@ hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.window.close())
 -- Shell (Quickshell). Each falls back to the old tool if the shell is down,
 -- so a crashed shell never leaves you without a lock or a launcher.
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("qs kill; qs -d --no-duplicate"))
+hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("~/.config/quickshell/bin/restart-shell"))
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs ipc call player toggle"))
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("qs ipc call stats toggle"))
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call tray toggle"))

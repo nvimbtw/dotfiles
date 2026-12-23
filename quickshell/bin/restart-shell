@@ -1,0 +1,11 @@
+#!/bin/sh
+# Restart the shell (ALT+R). The old instance needs a moment to let go; until
+# then --no-duplicate makes the new one quit, so try until one is answering.
+qs kill
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 0.3
+    qs -d --no-duplicate && sleep 0.3
+    qs ipc show >/dev/null 2>&1 && exit 0
+done
+notify-send -u critical "Marble" "The shell did not come back; see: qs log" 2>/dev/null
+exit 1

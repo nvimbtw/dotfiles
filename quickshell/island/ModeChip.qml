@@ -22,7 +22,10 @@ IslandView {
             rec: "󰑊",
             job: "󰔟",
             dnd: "󰂛",
-            net: "󰤨"
+            net: "󰤨",
+            pass: "󰌾",
+            bluetooth: "󰂯",
+            copied: "󰆏"
         })
     readonly property bool live: ["dictation", "mic", "rec"].indexOf(last.source) >= 0
     readonly property color tone: last.source === "rec" ? Theme.red : last.source === "dictation" || last.source === "mic" ? Theme.leaf : Theme.primary
