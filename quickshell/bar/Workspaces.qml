@@ -35,8 +35,70 @@ Item {
         return s;
     }
 
+    // Lua knows which way the page should slide (hypr/land/motion.lua).
+    function visit(id, step) {
+        Quickshell.execDetached(["hyprctl", "eval",
+            'require("land.motion").go(' + id + (step ? ", " + step : "") + ")"]);
+    }
+
+    // The marker under the active workspace travels with the page: its leading
+    // edge gets there first and the trailing edge catches up.
+    // By number: a new session's workspace is active before its list is here.
+    readonly property int activeIndex: {
+        const n = activeId > 10 ? activeId % 10 : activeId;
+        return spaces.findIndex(w => w.number === n);
+    }
+    property bool forward: true
+    property bool settled: false
+    property real markLeft: 0
+    property real markRight: 21
+    function mark() {
+        if (activeIndex < 0) return;
+        const left = activeIndex * 24;
+        forward = left >= markLeft;
+        markLeft = left;
+        markRight = left + 21;
+    }
+    onActiveIndexChanged: mark()
+    Component.onCompleted: {
+        mark();
+        settled = true;
+    }
+    Behavior on markLeft {
+        enabled: root.settled
+        NumberAnimation { duration: root.forward ? Theme.slow : Theme.base; easing.type: Easing.OutCubic }
+    }
+    Behavior on markRight {
+        enabled: root.settled
+        NumberAnimation { duration: root.forward ? Theme.base : Theme.slow; easing.type: Easing.OutCubic }
+    }
+
+    // II, III and IV belong to the session, so another session rolls them the
+    // way the page went: up from below, or down from above.
+    signal rolled(int way)
+    property int floor: Desktops.index
+    readonly property int session: Desktops.current
+    onSessionChanged: {
+        rolled(Desktops.index >= floor ? 1 : -1);
+        floor = Desktops.index;
+    }
+
     implicitWidth: touchMode ? Math.max(48, row.implicitWidth + 12) : homes.implicitWidth
     implicitHeight: touchMode ? Theme.barHeight : 22
+
+    Rectangle {
+        visible: !root.touchMode
+        opacity: root.activeIndex < 0 ? 0 : 1
+        x: homes.x + root.markLeft
+        y: homes.y
+        width: root.markRight - root.markLeft
+        // Even around the icon; taller only when there are dots below it.
+        height: (root.spaces[root.activeIndex]?.windows.length ?? 0) > 1 ? 22 : 19
+        radius: 7
+        Behavior on height { NumberAnimation { duration: Theme.base; easing.type: Easing.OutCubic } }
+        color: Qt.alpha(Theme.primary, 0.13)
+        Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+    }
 
     Row {
         id: homes
@@ -44,20 +106,23 @@ Item {
         anchors.centerIn: parent
         spacing: 3
         Repeater {
-            model: root.spaces
+            // By count, so a slot survives a change of its windows and can animate.
+            model: root.spaces.length
             Item {
                 id: slot
-                required property var modelData
-                readonly property int number: modelData.number
-                readonly property bool current: root.activeId === modelData.id
-                readonly property int count: modelData.windows.length
+                required property int index
+                readonly property var space: root.spaces[index] ?? ({id: 0, number: 0, urgent: false, windows: []})
+                readonly property int number: space.number
+                readonly property bool current: root.activeIndex === index
+                readonly property int count: space.windows.length
                 readonly property bool free: number >= 2 && number <= 4
                 readonly property string app: free && count
-                    ? (modelData.windows[0]?.lastIpcObject?.class ?? "") : ""
+                    ? (space.windows[0]?.lastIpcObject?.class ?? "") : ""
                 readonly property string glyph: ({
                     1: "\uf121", 5: "\uf025"
                 })[number] ?? Desktops.glyph(app)
-                readonly property color ink: modelData.urgent ? Theme.terracotta : current ? Theme.primary : Theme.inkDim
+                property color ink: space.urgent ? Theme.terracotta : current ? Theme.primary : Theme.inkDim
+                Behavior on ink { ColorAnimation { duration: Theme.base } }
                 readonly property string appIcon: {
                     if (!app || glyph) return "";
                     const name = DesktopEntries.heuristicLookup(app)?.icon || app;
@@ -65,6 +130,20 @@ Item {
                 }
                 width: 21
                 height: 22
+                transform: Translate { id: lift }
+                Connections {
+                    target: root
+                    function onRolled(way) {
+                        if (!slot.free || root.touchMode) return;
+                        rollY.from = 9 * way;
+                        roll.restart();
+                    }
+                }
+                ParallelAnimation {
+                    id: roll
+                    NumberAnimation { id: rollY; target: lift; property: "y"; to: 0; duration: Theme.slow; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: slot; property: "opacity"; from: 0; to: 1; duration: Theme.base }
+                }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 1
@@ -93,7 +172,7 @@ Item {
                     }
                 }
                 Rectangle {
-                    visible: !!slot.appIcon && slot.modelData.urgent
+                    visible: !!slot.appIcon && slot.space.urgent
                     width: 5; height: 5; radius: 3
                     anchors.right: parent.right
                     color: Theme.terracotta
@@ -115,7 +194,7 @@ Item {
                 }
                 TapHandler {
                     enabled: !root.touchMode
-                    onTapped: Hyprland.dispatch("hl.dsp.focus({ workspace = " + slot.modelData.id + " })")
+                    onTapped: root.visit(slot.space.id)
                 }
             }
         }
@@ -221,7 +300,7 @@ Item {
         onWheel: wheel => {
             const direction = wheel.angleDelta.y > 0 ? -1 : 1;
             const target = root.spaces[(root.position - 1 + direction + root.total) % root.total];
-            if (target) Hyprland.dispatch("hl.dsp.focus({ workspace = " + target.id + " })");
+            if (target) root.visit(target.id, direction);
         }
     }
 }

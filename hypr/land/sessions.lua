@@ -44,6 +44,12 @@ end
 function M.owner(id)
     if id and id > 0 and private(id%10) then return byId[id//10] end
 end
+function M.index(id)
+    for i,s in ipairs(list) do
+        if s.id==id then return i end
+    end
+    return 0
+end
 function M.logical(id)
     return M.owner(id) and id%10 or id
 end
@@ -78,7 +84,7 @@ local function selectSession(id)
         if destination ~= ws.id then
             local dest = hl.get_workspace(destination)
             local last = dest and dest.last_window
-            hl.dispatch(hl.dsp.focus({workspace=destination}))
+            require("land.motion").go(destination)
             if last and last.mapped and last.workspace and last.workspace.id == destination then
                 hl.dispatch(hl.dsp.focus({window=last}))
             end
@@ -155,7 +161,7 @@ function M.step(delta)
     end
     for i,id in ipairs(order) do
         if id==ws.id then
-            hl.dispatch(hl.dsp.focus({workspace=order[(i-1+delta)%#order+1]}))
+            require("land.motion").go(order[(i-1+delta)%#order+1], delta)
             return
         end
     end

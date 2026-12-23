@@ -1,6 +1,7 @@
 -- Dwindle provides the panes. A native group is one pane's window stack.
 local M = {}
 local sessions = require("land.sessions")
+local motion = require("land.motion")
 local browser = "~/.config/theme/chromium/chromium --new-window"
 local files = "~/.config/theme/thunar/thunar --window"
 local homes = {
@@ -42,7 +43,7 @@ function M.visit(number, startup)
         if name == "special:files" then hl.dispatch(hl.dsp.workspace.toggle_special("files")) end
     end
     if not startup and not here then
-        hl.dispatch(hl.dsp.focus({ workspace = id }))
+        motion.go(id)
     end
     local home = homes[sessions.logical(id)]
     if not home then return end
@@ -178,7 +179,10 @@ function M.move(id, window, follow)
     borrowed[w.stable_id] = nil
     detach(w)
     later(25, clearSingletons)
+    -- Following a window is a change of page like any other.
+    if follow ~= false then motion.aim(id) end
     hl.dispatch(hl.dsp.window.move({workspace=id, window=w, follow=follow}))
+    motion.rest()
 end
 
 local function remember(w)
@@ -261,10 +265,19 @@ local function toggleFiles()
     hl.dispatch(hl.dsp.workspace.toggle_special("files"))
 end
 
+-- Thunar can reuse its D-Bus process, so PID-based exec rules are insufficient.
+-- This rule is on only while its window is awaited: it then opens floating in
+-- place instead of tiling for a moment first.
+local filesRule
+local function await(token)
+    explorer = token
+    if filesRule then filesRule:set_enabled(token ~= nil) end
+end
+
 local function openFiles(command)
     local token = {}
-    explorer = token
-    later(5000, function() if explorer == token then explorer = nil end end)
+    await(token)
+    later(5000, function() if explorer == token then await(nil) end end)
     hl.exec_cmd(command)
 end
 
@@ -310,7 +323,30 @@ local function place(address, want)
     end
 end
 
+-- Before the window is laid out. Hyprland adds it to the focused window's
+-- group by itself (auto_group), so make sure there is one. Joining later, in
+-- `opened`, would split the screen first and make a terminal reflow twice;
+-- that is only for windows on another workspace, where nobody is looking.
+local grouping = true
+local function autogroup(on)
+    if grouping == on then return end
+    grouping = on
+    hl.config({ group = { auto_group = on } })
+end
+local function opening(w)
+    local class = w.class:lower()
+    autogroup(not (explorer and class == "thunar") and not (expected and class == expected.class))
+    local front = hl.get_active_window()
+    if not grouping or w.floating or not front or front.floating or front.pinned
+        or not w.workspace or w.workspace.id < 1 or front.workspace.id ~= w.workspace.id then return end
+    unmaximize(front)
+    if not front.group then hl.dispatch(hl.dsp.group.toggle({window=front})) end
+    motion.cover()
+    later(25, clearSingletons)
+end
+
 local function opened(w)
+    autogroup(true)
     if expected and w.class:lower() == expected.class and sessions.owner(expected.id) then
         local want, address = expected, w.address
         expected = nil
@@ -323,15 +359,16 @@ local function opened(w)
     if waitingForTerminal and id == 1 and w.class == "com.mitchellh.ghostty" then
         later(30, startEditor)
     end
-    -- Thunar can reuse its D-Bus process, so PID-based exec rules are insufficient.
     if explorer and w.class:lower() == "thunar" then
-        explorer = nil
+        await(nil)
         local address = w.address
         later(10, function()
             local win = hl.get_window("address:" .. address)
             if not win then return end
-            hl.dispatch(hl.dsp.window.float({window=win,action="set"}))
-            hl.dispatch(hl.dsp.window.move({window=win,workspace="special:files"}))
+            if not win.floating then hl.dispatch(hl.dsp.window.float({window=win,action="set"})) end
+            if win.workspace.name ~= "special:files" then
+                hl.dispatch(hl.dsp.window.move({window=win,workspace="special:files"}))
+            end
             local ws = hl.get_active_special_workspace()
             if not ws or ws.name ~= "special:files" then toggleFiles() end
             require("land.floating").medium(win)
@@ -400,15 +437,24 @@ function M.setup(mod)
         palette:close()
         hl.config({ general = colors })
     end
-    hl.config({ group = { auto_group=false, groupbar={enabled=false},
+    hl.config({ group = { auto_group=true, groupbar={enabled=false},
         ["col.border_active"]=hl.get_config("general.col.active_border"),
         ["col.border_inactive"]=hl.get_config("general.col.inactive_border") },
         binds = { hide_special_on_workspace_change=true } })
+    local medium = require("land.float_geometry").presets.m
+    filesRule = hl.window_rule({
+        name = "marble-files", enabled = false,
+        match = { class = "^[Tt]hunar$" },
+        float = true, center = true, workspace = "special:files",
+        size = "(monitor_w*" .. medium[1] .. ") (monitor_h*" .. medium[2] .. ")",
+    })
+    hl.on("window.open_early", opening)
     hl.on("window.open", opened)
     hl.on("window.move_to_workspace", schedule)
     hl.on("workspace.active", function() M.finish(true) end)
     hl.on("window.close", function(w)
         borrowed[w.stable_id] = nil
+        if w.group and w.group.size > 1 then motion.hold() end
         later(25, clearSingletons)
         if cycle and w.workspace and cycle.ws == w.workspace.id then M.finish(true) end
     end)

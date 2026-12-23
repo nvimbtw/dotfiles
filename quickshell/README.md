@@ -23,6 +23,7 @@ leave notifications deaf, or hang a restart. After edits, ALT+R.
 | **tray** | `panels/Tray.qml` | notifications as a page; a crescent unfolds when it is empty |
 | **lock** | `lock/Lock.qml` | star charts in the margins, a paper star above a Fraunces clock |
 | **theme** | `Theme.qml` | every colour, font, size and motion constant |
+| **page direction** | `hypr/land/motion.lua` | which way a workspace change slides; send changes through its `go` / `window` |
 
 Services (`services/`) are singletons over sysfs, PipeWire, MPRIS,
 NetworkManager, Hyprland and the notification server — no polling scripts.

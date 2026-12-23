@@ -6,6 +6,7 @@ end
 local browser={class="chromium",stable_id=8,address="0x8",mapped=true,workspace=spaces[2],floating=false}
 spaces[2].clients={browser}
 hl={
+    animation=function() end, get_workspace=function(id) return spaces[id] end,
     get_active_workspace=function() return spaces[current] end,
     get_active_window=function() return focused end,
     get_window=function(selector) if selector=="address:0x8" then return browser end end,

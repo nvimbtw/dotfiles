@@ -7,6 +7,7 @@ local function space(id)
     return spaces[id]
 end
 hl = {
+    window_rule=function() return { set_enabled=function() end } end, animation=function() end,
     config=function() end, get_config=function() end, bind=function() end, exec_cmd=function() end,
     on=function(event, fn) handlers[event]=fn end,
     timer=function(fn, opts) if opts.timeout < 1000 then fn() end end,

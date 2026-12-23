@@ -448,14 +448,7 @@ IslandView {
                     'require("land.stacks").summon("0x' + address + '", ' + destination + ')']);
                 return;
             }
-            const selector = "address:0x" + address;
-            if (target.workspace?.id > 0 && target.workspace.id !== Hyprland.focusedWorkspace?.id) {
-                const ws = target.workspace.id;
-                Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.focus({ workspace = " + ws + " })"
-                    : "workspace " + ws);
-            }
-            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({ window = "' + selector + '" })'
-                : "focuswindow " + selector);
+            Quickshell.execDetached(["hyprctl", "eval", 'require("land.motion").window("0x' + address + '")']);
         }
     }
 

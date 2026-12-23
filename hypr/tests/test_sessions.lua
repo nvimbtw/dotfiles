@@ -22,6 +22,7 @@ local function navigate(id)
 end
 local function noop() end
 hl = {
+    animation=noop,
     get_workspace=function(id) return spaces[id] end,
     get_active_workspace=function() return workspace(active) end,
     bind=noop, on=function(name,fn) events[name]=fn end,
@@ -35,6 +36,7 @@ hl = {
 package.loaded["land.stacks"]={reserved=function(id) return reserved==id end}
 local function reload()
     package.loaded["land.sessions"]=nil
+    package.loaded["land.motion"]=nil
     local s=require("land.sessions")
     s.setup("ALT")
     return s

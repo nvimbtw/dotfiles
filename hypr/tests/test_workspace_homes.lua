@@ -7,6 +7,7 @@ for id = 1, 5 do
 end
 local function noop() end
 hl = {
+    window_rule=function() return { set_enabled=function() end } end, animation=function() end,
     config=noop, get_config=noop, bind=noop,
     on=function(event, fn) handlers[event]=fn end,
     timer=function(fn, opts)

@@ -40,13 +40,11 @@ Item {
         return /^[a-f0-9]+$/i.test(a) ? '"address:0x'+a+'"' : "";
     }
     function go(id) {
-        root.launch("hl.dispatch(hl.dsp.focus({workspace="+Number(id)+"}))");
+        root.launch("require('land.motion').go("+Number(id)+")");
     }
     function openWindow(w) {
-        const address = selector(w);
-        if (!address) return;
-        root.launch("local w=hl.get_window("+address+"); if w and w.workspace then " +
-            "hl.dispatch(hl.dsp.focus({workspace=w.workspace.id})); hl.dispatch(hl.dsp.focus({window=w})) end");
+        const address = w?.address || "";
+        if (/^[a-f0-9]+$/i.test(address)) root.launch("require('land.motion').window('0x"+address+"')");
     }
     function closeWindow(w) {
         const address = selector(w);
